@@ -447,7 +447,8 @@ h2 {
 @keyframes art-in {
   from { opacity: 0; transform: translateX(60px) scale(1.08); filter: blur(10px); }
 }
-.scene img {
+.scene-poster, .desk { position: absolute; inset: 0; transition: opacity 900ms ease; }
+.scene-poster img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -455,9 +456,92 @@ h2 {
   object-fit: cover;
   transition: filter 500ms ease;
 }
-.scene img.is-soft { filter: blur(12px); transform: scale(1.04); }
+.scene-poster img.is-soft { filter: blur(12px); transform: scale(1.04); }
 .scene-night { opacity: 0; transition: opacity 1600ms ease; }
 [data-theme="dark"] .scene-night { opacity: 1; }
+
+/* 3D desk: fades in over the poster once the models are on the GPU. */
+.scene.is-3d { pointer-events: auto; transition: mask-size 600ms var(--ease); }
+.scene.is-ready .scene-poster { opacity: 0; pointer-events: none; }
+.desk { opacity: 0; }
+.scene.is-ready .desk { opacity: 1; }
+.desk-canvas { touch-action: pan-y; }
+.desk.is-focused .desk-canvas { touch-action: none; }
+.desk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.15 0 0 0 0 0.12 0 0 0 0 0.1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.22;
+}
+[data-theme="dark"] .desk::after { mix-blend-mode: soft-light; opacity: 0.35; }
+
+.home .hero, .home .spotify-art, .home::before { transition: opacity 500ms ease, transform 600ms var(--ease); }
+.home.is-focused::before { opacity: 0; }
+.home.is-focused .hero, .home.is-focused .spotify-art { opacity: 0; pointer-events: none; }
+.home.is-focused .hero { transform: translateX(-40px); }
+.home.is-focused .scene { mask-image: none; -webkit-mask-image: none; }
+
+.desk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  transform: translateX(-50%);
+  animation: rise 500ms var(--ease) backwards;
+}
+.desk-bar .button { min-height: 46px; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(8px); }
+.desk-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border: 1.5px solid var(--ink);
+  backdrop-filter: blur(8px);
+}
+.desk-tools .icon-button { width: 38px; height: 38px; border-width: 0; }
+.ink-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px var(--paper);
+  transition: transform 200ms var(--ease), box-shadow 200ms ease;
+}
+.ink-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); transform: scale(1.1); }
+.desk-hotspots { position: absolute; left: 50%; bottom: 1.25rem; z-index: 3; transform: translateX(-50%); }
+.desk-hotspots button {
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.desk-hotspots button:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.has-cursor:has(.desk.is-writing .desk-canvas:hover) :is(.cursor-dot, .cursor-ring, .cursor-trail) { opacity: 0 !important; }
+
+/* Typing target for the monitor terminal, which is drawn onto the 3D screen. */
+.pc-form { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.pc-input { font-size: 16px; }
 
 .hero { max-width: 640px; }
 .hero-tag {
@@ -1243,6 +1327,15 @@ h2 {
     -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
   }
   .hero { margin-top: -2rem; }
+  .home.is-focused .scene {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    aspect-ratio: auto;
+  }
   .home { overflow: hidden; }
   .spotify-art {
     position: absolute;

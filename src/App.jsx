@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   ArrowLeft,
@@ -42,7 +42,7 @@ import {
   spotifyProfile,
 } from './content/site'
 import { Brand, Tech } from './icons'
-import { isSlowNet, sceneCap } from './net'
+import { canRender3d, isSlowNet, sceneCap } from './net'
 import { ORDER, hrefFor, parsePath, sameRoute, sectionOf } from './route'
 import { applySeo } from './seo'
 
@@ -58,6 +58,8 @@ const NAV = [
 ]
 
 const EXIT_MS = 260
+
+const Desk = lazy(() => import('./desk/Desk.jsx'))
 
 const SCENE_STEPS = [64, 640, 1280, 1920, 2880]
 
@@ -268,7 +270,7 @@ export default function App() {
         className={`stage${shown.page === 'home' ? ' is-home' : ''} is-${phase}${sheet ? ' is-held' : ''}`}
         style={{ '--dir': dir }}
       >
-        <Page shown={shown} navigate={navigate} headingRef={heading} link={link} />
+        <Page shown={shown} navigate={navigate} toggleTheme={toggleTheme} headingRef={heading} link={link} />
       </main>
 
       <Cursor />
@@ -278,6 +280,7 @@ export default function App() {
 
 const CURSOR_STATES = [
   ['grab', '.switch'],
+  ['pointer', '.desk.is-hot'],
   ['pointer', '.resume a[target="_blank"]'],
   ['external', 'a[target="_blank"]'],
   ['pointer', 'a, button, [role="button"], .card:not(.is-active)'],
@@ -473,6 +476,22 @@ function LightSwitch({ dark, onToggle }) {
 
   useEffect(() => {
     const s = sim.current
+    const want = dark ? -1 : 1
+    if (s.target === want) return
+    s.target = want
+    s.drag = null
+    if (reduceMotion()) {
+      s.a = want
+      draw()
+    } else {
+      s.v += want * 6
+      run()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dark])
+
+  useEffect(() => {
+    const s = sim.current
     draw()
     return () => {
       cancelAnimationFrame(s.raf)
@@ -555,11 +574,11 @@ function untrack(event) {
   event.currentTarget.style.setProperty('--ry', 0)
 }
 
-function Page({ shown, navigate, headingRef, link }) {
+function Page({ shown, navigate, toggleTheme, headingRef, link }) {
   const props = { headingRef, link }
   switch (shown.page) {
     case 'home':
-      return <Home link={link} />
+      return <Home link={link} navigate={navigate} toggleTheme={toggleTheme} />
     case 'about':
       return <About {...props} />
     case 'skills':
@@ -624,11 +643,16 @@ function pickPlaylist(list, avoid) {
   return next
 }
 
-function Home({ link }) {
+function Home({ link, navigate, toggleTheme }) {
   const name = [site.givenName, site.familyName]
   let letter = 0
   const [playlist, setPlaylist] = useState(null)
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
+  const [use3d] = useState(canRender3d)
+  const [ready, setReady] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
+  const lite = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860
 
   useEffect(() => {
     const sync = () => setTheme(document.documentElement.dataset.theme || 'light')
@@ -661,10 +685,24 @@ function Home({ link }) {
   }, [])
 
   return (
-    <div className="home">
-      <div className="scene" aria-hidden="true">
-        <SceneImg kind="day" className="scene-day" active={theme !== 'dark'} />
-        <SceneImg kind="night" className="scene-night" active={theme === 'dark'} />
+    <div className={`home${focused ? ' is-focused' : ''}`}>
+      <div className={`scene${use3d ? ' is-3d' : ''}${ready ? ' is-ready' : ''}`}>
+        <div className="scene-poster" aria-hidden="true">
+          <SceneImg kind="day" className="scene-day" active={!ready && theme !== 'dark'} />
+          <SceneImg kind="night" className="scene-night" active={!ready && theme === 'dark'} />
+        </div>
+        {use3d && (
+          <Suspense fallback={null}>
+            <Desk
+              dark={theme === 'dark'}
+              lite={lite}
+              navigate={navigate}
+              toggleTheme={toggleTheme}
+              onReady={onReady}
+              onFocus={setFocused}
+            />
+          </Suspense>
+        )}
       </div>
       <section className="hero">
         <p className="hero-tag rise" style={{ '--d': 0 }}>

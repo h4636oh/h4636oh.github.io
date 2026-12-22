@@ -9,6 +9,22 @@ export function isSlowNet() {
   return false
 }
 
+/** The 3D desk needs WebGL2, motion, and enough bandwidth for ~3 MB of models. */
+let webgl2
+export function canRender3d() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || isSlowNet()) return false
+  if (webgl2 === undefined) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2')
+      webgl2 = !!gl
+      gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    } catch {
+      webgl2 = false
+    }
+  }
+  return webgl2
+}
+
 /** Highest desk-* step worth fetching for the current viewport + connection. */
 export function sceneCap() {
   const steps = [64, 640, 1280, 1920, 2880]

@@ -1,0 +1,7 @@
+3D models from Poly Haven (https://polyhaven.com), CC0 1.0 public domain.
+Compressed with gltf-transform (meshopt geometry, 1024px WebP textures).
+
+stationery.glb  stationery_supplies   https://polyhaven.com/a/stationery_supplies
+The desk, cactus, cat, PC, monitor, keyboard, mouse, mug, phone and tape player are built in code (src/desk).
+The tape player's design is inspired by "Stylized Cassette Player" by Dalopera3D on Sketchfab; no files from it are used.
+sky-day.webp / sky-night.webp are crops of the site's own desk illustrations.

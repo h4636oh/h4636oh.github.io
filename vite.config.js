@@ -118,6 +118,9 @@ export default defineConfig({
           if (id.includes('node_modules/simple-icons') || id.includes('node_modules/lucide-react')) {
             return 'icons'
           }
+          if (/node_modules\/(three|@react-three|three-stdlib|postprocessing|maath|camera-controls)\//.test(id)) {
+            return 'three'
+          }
         },
       },
     },
