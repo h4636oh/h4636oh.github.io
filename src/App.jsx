@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
   House,
   Layers,
   Mail,
-  Menu,
   PenLine,
   Server,
   Trophy,
@@ -45,6 +44,7 @@ import { Brand, Tech } from './icons'
 import { canRender3d, isSlowNet, sceneCap } from './net'
 import { ORDER, hrefFor, parsePath, sameRoute, sectionOf } from './route'
 import { applySeo } from './seo'
+import DeskSketch from './DeskSketch.jsx'
 
 const NAV = [
   ['home', 'Home', House],
@@ -60,6 +60,67 @@ const NAV = [
 const EXIT_MS = 260
 
 const Desk = lazy(() => import('./desk/Desk.jsx'))
+
+/**
+ * The 3D desk mounts only once the loading sketch has finished drawing: building it blocks the main
+ * thread in a few long chunks, and the sketch's strokes would stutter through them. Assets are fetched
+ * (not parsed) meanwhile so the wait costs little. After the first visit it mounts straight away.
+ */
+const SKETCH_MS = 2200
+const DESK_ASSETS = [
+  '/models/stationery.glb',
+  '/models/sky-day.webp',
+  '/models/sky-night.webp',
+  ...['f1-redbull', 'f1-ferrari', 'f1-mclaren', 'moto-portimao', 'moto-desmosedici', 'moto-jerez'].map((n) => `/models/posters/${n}.webp`),
+]
+
+/**
+ * The 3D desk is mounted once, at the app level, and kept for the whole visit: building it takes a few
+ * seconds, so leaving Home only detaches its DOM node (and pauses rendering) instead of throwing it away.
+ * Home reads and drives it through this small store.
+ */
+const desk = {
+  state: { mount: false, ready: false, active: false, focused: false },
+  listeners: new Set(),
+  host: null,
+}
+function setDesk(patch) {
+  desk.state = { ...desk.state, ...patch }
+  desk.listeners.forEach((fn) => fn())
+}
+function subscribeDesk(fn) {
+  desk.listeners.add(fn)
+  return () => desk.listeners.delete(fn)
+}
+const useDesk = () => useSyncExternalStore(subscribeDesk, () => desk.state)
+const onDeskReady = () => setDesk({ ready: true })
+const onDeskFocus = (focused) => setDesk({ focused })
+
+function DeskKeeper({ dark, navigate, toggleTheme }) {
+  const { mount, active } = useDesk()
+  const [host] = useState(() => {
+    const el = document.createElement('div')
+    el.className = 'desk-host'
+    return el
+  })
+  desk.host = host
+  if (!mount) return null
+  const lite = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860
+  return createPortal(
+    <Suspense fallback={null}>
+      <Desk
+        active={active}
+        dark={dark}
+        lite={lite}
+        navigate={navigate}
+        toggleTheme={toggleTheme}
+        onReady={onDeskReady}
+        onFocus={onDeskFocus}
+      />
+    </Suspense>,
+    host,
+  )
+}
 
 const SCENE_STEPS = [64, 640, 1280, 1920, 2880]
 
@@ -230,7 +291,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className={`nav${shown.page === 'home' ? ' is-home' : ''}`}>
-        <Mark className="nav-mark" />
+        <Mark className="nav-mark brand-mark" />
         <button
           type="button"
           className="menu"
@@ -239,7 +300,8 @@ export default function App() {
           aria-label={sheet ? 'Close menu' : 'Open menu'}
           onClick={() => setSheet((open) => !open)}
         >
-          {sheet ? <X size={22} /> : <Menu size={22} />}
+          {/* On narrow screens the logo is the menu button; it turns a quarter clockwise while the menu is open. */}
+          <Mark className="nav-mark menu-mark" />
         </button>
         <span className="nav-current">
           {sheet ? 'Menu' : shown.page === 'home' ? 'Home' : pages[shown.page]?.title || 'Menu'}
@@ -273,6 +335,7 @@ export default function App() {
         <Page shown={shown} navigate={navigate} toggleTheme={toggleTheme} headingRef={heading} link={link} />
       </main>
 
+      <DeskKeeper dark={theme === 'dark'} navigate={navigate} toggleTheme={toggleTheme} />
       <Cursor />
     </div>
   )
@@ -327,11 +390,11 @@ function Cursor() {
 
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
       if (!reduceMotion()) {
-        while (points.length && now - points[0].t > 420) points.shift()
+        while (points.length && now - points[0].t > 320) points.shift()
         if (points.length > 1) {
-          ctx.globalAlpha = 1
+          ctx.globalAlpha = 0.22
           ctx.strokeStyle = marker()
-          ctx.lineWidth = 10
+          ctx.lineWidth = 2.5
           ctx.lineCap = 'round'
           ctx.lineJoin = 'round'
           ctx.beginPath()
@@ -403,7 +466,12 @@ function Cursor() {
       <span ref={ringRef} className="cursor-ring" aria-hidden="true">
         <ArrowUpRight size={16} strokeWidth={2} />
       </span>
-      <span ref={dotRef} className="cursor-dot" aria-hidden="true" />
+      <span ref={dotRef} className="cursor-dot" aria-hidden="true">
+        {/* A sharp ink arrow; its tip (2, 2) is the hotspot. */}
+        <svg width="22" height="26" viewBox="0 0 22 26">
+          <path d="M2 2 L2 20.5 L7 15.6 L10.6 23.6 L14 22.1 L10.5 14.3 L17.4 14.3 Z" />
+        </svg>
+      </span>
     </>
   )
 }
@@ -649,10 +717,29 @@ function Home({ link, navigate, toggleTheme }) {
   const [playlist, setPlaylist] = useState(null)
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
   const [use3d] = useState(canRender3d)
-  const [ready, setReady] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const onReady = useCallback(() => setReady(true), [])
-  const lite = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860
+  const { mount: mount3d, ready, focused } = useDesk()
+  // The intro (sketch, then "pull up a chair.") plays only until the desk has loaded once this visit;
+  // coming back to Home from another page shows the kept desk straight away.
+  const [warm] = useState(() => desk.state.ready)
+  const slot = useRef(null)
+
+  useEffect(() => {
+    if (!use3d || mount3d) return
+    DESK_ASSETS.forEach((url) => fetch(url).catch(() => {}))
+    const id = window.setTimeout(() => setDesk({ mount: true }), SKETCH_MS)
+    return () => window.clearTimeout(id)
+  }, [use3d, mount3d])
+
+  // Lend the kept desk to this page while it's open.
+  useLayoutEffect(() => {
+    if (!use3d) return
+    slot.current.appendChild(desk.host)
+    setDesk({ active: true })
+    return () => {
+      desk.host.remove()
+      setDesk({ active: false, focused: false })
+    }
+  }, [use3d])
 
   useEffect(() => {
     const sync = () => setTheme(document.documentElement.dataset.theme || 'light')
@@ -686,23 +773,17 @@ function Home({ link, navigate, toggleTheme }) {
 
   return (
     <div className={`home${focused ? ' is-focused' : ''}`}>
-      <div className={`scene${use3d ? ' is-3d' : ''}${ready ? ' is-ready' : ''}`}>
-        <div className="scene-poster" aria-hidden="true">
-          <SceneImg kind="day" className="scene-day" active={!ready && theme !== 'dark'} />
-          <SceneImg kind="night" className="scene-night" active={!ready && theme === 'dark'} />
-        </div>
-        {use3d && (
-          <Suspense fallback={null}>
-            <Desk
-              dark={theme === 'dark'}
-              lite={lite}
-              navigate={navigate}
-              toggleTheme={toggleTheme}
-              onReady={onReady}
-              onFocus={setFocused}
-            />
-          </Suspense>
+      <div className={`scene${use3d ? ' is-3d' : ''}${ready ? ' is-ready' : ''}${warm ? ' is-warm' : ''}`}>
+        {use3d ? (
+          !warm && <DeskSketch />
+        ) : (
+          // No 3D here (reduced motion, slow network or no WebGL2): the painted desk is the scene itself.
+          <div className="scene-poster" aria-hidden="true">
+            <SceneImg kind="day" className="scene-day" active={theme !== 'dark'} />
+            <SceneImg kind="night" className="scene-night" active={theme === 'dark'} />
+          </div>
         )}
+        {use3d && <div ref={slot} className="desk-slot" />}
       </div>
       <section className="hero">
         <p className="hero-tag rise" style={{ '--d': 0 }}>
@@ -748,7 +829,7 @@ function Home({ link, navigate, toggleTheme }) {
           <img key={playlist.url} src={playlist.cover} alt="" width={640} height={640} decoding="async" />
           <span className="spotify-art-meta">
             <Brand id="spotify" size={16} />
-            {playlist.title}
+            <span className="spotify-art-title">{playlist.title}</span>
           </span>
         </a>
       )}

@@ -12,13 +12,17 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Eraser } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Eraser, Highlighter, Pencil, Trash2, Undo2 } from 'lucide-react'
+import { Armchair, CassetteTape, Cat as CatIcon, Coffee, Gamepad2, Monitor, NotebookPen, Sprout } from 'lucide-react'
 import { inkResolution } from './toon'
-import { MONITOR, MUG, PAPER, PHONE, SILL, TOP, WALL_Z, busy, kick } from './layout'
-import { Inked, Prop, Toon, useSpriteTexture } from './parts.jsx'
+import { MONITOR, MUG, PAPER, PHONE, PLANT, SILL, TOP, WALL_Z, busy, kick } from './layout'
+import { Inked, Prop, Toon, noHit, useSpriteTexture } from './parts.jsx'
 import { Cactus, Cassette, Cat, PcTower, Phone, Table } from './objects.jsx'
 import { Notepad } from './Notepad.jsx'
+import { Chair } from './Chair.jsx'
+import { Posters } from './Posters.jsx'
 import { Computer } from './Screen.jsx'
+import { Lock, Os } from './Os.jsx'
 import { useTerminal } from './terminal'
 
 const HALF_FOV = MathUtils.degToRad(16)
@@ -41,29 +45,57 @@ const PAD = [
   ['right', ChevronRight],
 ]
 
+const INKS = [
+  ['#45454c', 'Graphite'],
+  ['#262223', 'Black'],
+  ['#fa6e5a', 'Coral'],
+  ['#3b5bdb', 'Blue'],
+]
+const MARKERS = [
+  ['#ffd43b', 'Yellow'],
+  ['#ff8fab', 'Pink'],
+  ['#74c0fc', 'Sky'],
+  ['#8ce99a', 'Mint'],
+]
+const PEN_TOOLS = [
+  ['pen', Pencil, 'Pencil', 'P'],
+  ['marker', Highlighter, 'Highlighter', 'H'],
+  ['eraser', Eraser, 'Eraser', 'E'],
+]
+const SIZES = ['Fine', 'Medium', 'Bold']
+
+/** [id, accessible label, chip label, icon]. The chips show on touch screens, where there is no hover. */
 const HOTSPOTS = [
-  ['paper', 'Write a note'],
-  ['pc', 'Use the computer'],
-  ['cat', 'Pet the cat'],
-  ['mug', 'Sip the coffee'],
-  ['music', 'Play or pause the cassette'],
-  ['phone', 'Play Note Snake on the phone'],
-  ['plant', 'Poke the cactus'],
+  ['paper', 'Write a note', 'Note', NotebookPen],
+  ['pc', 'Use the computer', 'Computer', Monitor],
+  ['phone', 'Play Note Snake on the phone', 'Snake', Gamepad2],
+  ['cat', 'Pet the cat', 'Pet cat', CatIcon],
+  ['music', 'Play or pause the cassette', 'Music', CassetteTape],
+  ['mug', 'Pour the coffee into the cactus', 'Coffee', Coffee],
+  ['plant', 'Poke the cactus', 'Cactus', Sprout],
+  ['chair', 'Spin the chair', 'Chair', Armchair],
 ]
 
-export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFocus }) {
+export default function Desk({ active = true, dark, lite, navigate, toggleTheme, onReady, onFocus }) {
   const [focus, setFocus] = useState('desk')
   const [hot, setHot] = useState(null)
   const [pokes, setPokes] = useState({})
-  const [ink, setInk] = useState('#262223')
+  const [ink, setInk] = useState(INKS[0][0])
+  const [marker, setMarker] = useState(MARKERS[0][0])
+  const [tool, setTool] = useState('pen')
+  const [size, setSize] = useState(1)
+  const [undos, setUndos] = useState(0)
+  const [loop, setLoop] = useState('never')
   const notes = useRef({})
   const phone = useRef({})
-  const input = useRef(null)
   const term = useTerminal({ navigate, toggleTheme, back: () => setFocus('desk') })
-  const focusInput = () => input.current?.focus({ preventScroll: true })
+  const screenEl = useRef(null)
+  const [osSize, setOsSize] = useState(null)
+  const [unlocked, setUnlocked] = useState(false)
 
   const poke = (id) => {
     kick(1200)
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12)
     if (id === 'paper' || id === 'pc' || id === 'phone') return setFocus(id)
     setPokes((p) => ({ ...p, [id]: (p[id] || 0) + 1 }))
   }
@@ -72,9 +104,21 @@ export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFoc
     onFocus?.(focus !== 'desk')
     kick(2000)
     if (focus !== 'desk') setHot(null)
-    if (focus === 'pc') input.current?.focus({ preventScroll: true })
     const onKey = (event) => {
       if (event.key === 'Escape') return setFocus('desk')
+      if (focus === 'paper') {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+          event.preventDefault()
+          notes.current.undo?.()
+          return
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        const pick = PEN_TOOLS.find(([, , , key]) => key.toLowerCase() === event.key.toLowerCase())
+        if (pick) setTool(pick[0])
+        else if (event.key === '[') setSize((n) => Math.max(0, n - 1))
+        else if (event.key === ']') setSize((n) => Math.min(SIZES.length - 1, n + 1))
+        return
+      }
       if (focus !== 'phone') return
       const dir = SNAKE_KEYS[event.key]
       if (dir) {
@@ -90,42 +134,83 @@ export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFoc
     return () => window.removeEventListener('keydown', onKey)
   }, [focus, onFocus])
 
+  // Snake on a touch screen: swipe anywhere over the scene to turn, tap to start.
+  const swipe = useRef(null)
+  const onSwipeStart = (event) => {
+    if (focus !== 'phone' || event.target.tagName !== 'CANVAS') return
+    swipe.current = { x: event.clientX, y: event.clientY }
+  }
+  const onSwipeEnd = (event) => {
+    const from = swipe.current
+    swipe.current = null
+    if (!from || focus !== 'phone') return
+    const dx = event.clientX - from.x
+    const dy = event.clientY - from.y
+    if (Math.hypot(dx, dy) < 18) return phone.current.start?.()
+    if (Math.abs(dx) > Math.abs(dy)) phone.current.turn?.(dx > 0 ? 'right' : 'left')
+    else phone.current.turn?.(dy > 0 ? 'down' : 'up')
+  }
+
+  // The desk outlives the Home page: while another page is up it is detached, stops rendering and
+  // drops whatever it was zoomed into, so coming back shows the whole desk straight away.
+  useEffect(() => {
+    if (active) return kick(600)
+    setFocus('desk')
+    setHot(null)
+  }, [active])
+
   const shared = { focus, hot, setHot: focus === 'desk' ? setHot : () => {}, poke, pokes }
 
   return (
-    <div className={`desk${hot ? ' is-hot' : ''}${focus !== 'desk' ? ' is-focused' : ''}${focus === 'paper' ? ' is-writing' : ''}`}>
+    <div
+      onPointerDown={onSwipeStart}
+      onPointerUp={onSwipeEnd}
+      onPointerCancel={() => (swipe.current = null)}
+      className={`desk${hot ? ' is-hot' : ''}${focus !== 'desk' ? ' is-focused' : ''}${focus === 'paper' ? ' is-writing' : ''}`}
+    >
       <Canvas
         className="desk-canvas"
-        frameloop="demand"
+        frameloop={active ? loop : 'never'}
         resize={{ offsetSize: true }}
         shadows={lite ? false : { type: PCFShadowMap }}
-        dpr={lite ? 1 : [1, 2]}
+        dpr={lite ? [1, 1.5] : [1, 2]}
         camera={{ fov: 32, near: 0.05, far: 30, position: [0.02, 1.42, 2.3] }}
         gl={{ antialias: true, toneMapping: NoToneMapping }}
         onPointerMissed={() => focus === 'desk' && setHot(null)}
       >
         <Suspense fallback={null}>
-          <World {...shared} dark={dark} lite={lite} ink={ink} notes={notes} phone={phone} term={term} focusInput={focusInput} />
-          <Ready onReady={onReady} />
+          <World
+            {...shared}
+            dark={dark}
+            lite={lite}
+            unlocked={unlocked}
+            pen={{ ink: tool === 'marker' ? marker : ink, tool, size, onHistory: setUndos }}
+            notes={notes} phone={phone} />
+          <Ready onReady={onReady} onWarm={() => setLoop('demand')} />
+          <ScreenTracker el={screenEl} active={active && focus === 'pc'} onSize={setOsSize} />
         </Suspense>
       </Canvas>
 
-      {focus === 'pc' && (
-        <form className="pc-form" onSubmit={term.submit}>
-          <input
-            ref={input}
-            className="pc-input"
-            value={term.value}
-            onChange={(event) => term.setValue(event.target.value)}
-            onKeyDown={term.onKeyDown}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck="false"
-            enterKeyHint="send"
-            aria-label="Terminal command. Type help to start."
-          />
-        </form>
-      )}
+      {/* The computer's desktop: real DOM laid over the monitor once the camera has arrived. */}
+      <div ref={screenEl} className="pc-screen" aria-hidden={focus !== 'pc'} inert={focus !== 'pc'}>
+        {osSize && (
+          <div className="os-scale" style={{ transform: `scale(${osSize.scale})`, transformOrigin: '0 0' }}>
+            {unlocked ? (
+              <Os
+                size={osSize}
+                dark={dark}
+                term={term}
+                navigate={navigate}
+                toggleTheme={toggleTheme}
+                onExit={() => setFocus('desk')}
+                onLock={() => setUnlocked(false)}
+              />
+            ) : (
+              <Lock size={osSize} active={active && focus === 'pc'} onUnlock={() => setUnlocked(true)} />
+            )}
+          </div>
+        )}
+      </div>
 
       {focus !== 'desk' && (
         <div className="desk-bar">
@@ -134,24 +219,76 @@ export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFoc
             Back to the desk
           </button>
           {focus === 'paper' && (
-            <div className="desk-tools" role="group" aria-label="Pen">
-              {['#262223', '#fa6e5a', '#3b5bdb'].map((color) => (
+            <div className="desk-tools pen-tools" role="toolbar" aria-label="Pencil and paper">
+              <div className="tool-group" role="radiogroup" aria-label="Tool">
+                {PEN_TOOLS.map(([id, Icon, label, key]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    className="icon-button tool"
+                    aria-checked={tool === id}
+                    aria-label={`${label} (${key})`}
+                    title={`${label} (${key})`}
+                    onClick={() => setTool(id)}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+              {tool !== 'eraser' && (
+                <div className="tool-group" role="radiogroup" aria-label={tool === 'marker' ? 'Highlighter colour' : 'Ink colour'}>
+                  {(tool === 'marker' ? MARKERS : INKS).map(([color, name]) => {
+                    const on = (tool === 'marker' ? marker : ink) === color
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        role="radio"
+                        className="ink-swatch"
+                        style={{ '--swatch': color }}
+                        aria-checked={on}
+                        aria-label={name}
+                        title={name}
+                        onClick={() => (tool === 'marker' ? setMarker(color) : setInk(color))}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+              <div className="tool-group" role="radiogroup" aria-label="Size">
+                {SIZES.map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    className="size-dot"
+                    style={{ '--dot': `${5 + i * 4}px` }}
+                    aria-checked={size === i}
+                    aria-label={`${label} size`}
+                    title={`${label} ([ / ])`}
+                    onClick={() => setSize(i)}
+                  />
+                ))}
+              </div>
+              <div className="tool-group">
                 <button
-                  key={color}
                   type="button"
-                  className="ink-swatch"
-                  style={{ '--swatch': color }}
-                  aria-pressed={ink === color}
-                  aria-label={`Ink ${color}`}
-                  onClick={() => setInk(color)}
-                />
-              ))}
-              <button type="button" className="icon-button" aria-label="Tear off the sheet" onClick={() => notes.current.tear?.()}>
-                <Eraser size={18} aria-hidden="true" />
-              </button>
-              <button type="button" className="icon-button" aria-label="Download the note" onClick={() => notes.current.download?.()}>
-                <Download size={18} aria-hidden="true" />
-              </button>
+                  className="icon-button"
+                  aria-label="Undo (Ctrl+Z)"
+                  title="Undo (Ctrl+Z)"
+                  disabled={!undos}
+                  onClick={() => notes.current.undo?.()}
+                >
+                  <Undo2 size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="icon-button" aria-label="Tear off the sheet" title="Tear off the sheet" onClick={() => notes.current.tear?.()}>
+                  <Trash2 size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="icon-button" aria-label="Download the note" title="Download as PNG" onClick={() => notes.current.download?.()}>
+                  <Download size={18} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
           {focus === 'phone' && (
@@ -168,9 +305,10 @@ export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFoc
 
       {focus === 'desk' && (
         <div className="desk-hotspots" role="group" aria-label="Things on the desk">
-          {HOTSPOTS.map(([id, label]) => (
-            <button key={id} type="button" onClick={() => poke(id)}>
-              {label}
+          {HOTSPOTS.map(([id, label, chip, Icon]) => (
+            <button key={id} type="button" aria-label={label} onClick={() => poke(id)}>
+              <Icon size={16} aria-hidden="true" />
+              <span>{chip}</span>
             </button>
           ))}
         </div>
@@ -179,15 +317,110 @@ export default function Desk({ dark, lite, navigate, toggleTheme, onReady, onFoc
   )
 }
 
-function Ready({ onReady }) {
+/**
+ * Keeps the DOM desktop glued to the monitor: projects the screen mesh's corners every rendered frame,
+ * sizes the overlay to match, and only shows it once the camera has stopped moving.
+ */
+const CORNERS = [
+  [-0.5, 0.5],
+  [0.5, -0.5],
+]
+function ScreenTracker({ el, active, onSize }) {
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const state = useRef({ last: null, still: 0, sent: '' })
+  const v = useMemo(() => new Vector3(), [])
+
   useEffect(() => {
-    const id = requestAnimationFrame(() => onReady?.())
-    return () => cancelAnimationFrame(id)
-  }, [onReady])
+    if (!active) {
+      el.current?.classList.remove('is-on')
+      state.current.still = 0
+    } else kick(1500)
+  }, [active, el])
+
+  useFrame(() => {
+    const box = el.current
+    if (!box || !active) return
+    const mesh = scene.getObjectByName('pc-screen')
+    if (!mesh) return
+    const { width: w, height: h } = mesh.geometry.parameters
+    const pts = CORNERS.map(([x, y]) => {
+      v.set(x * w, y * h, 0)
+      mesh.localToWorld(v).project(camera)
+      return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height]
+    })
+    const rect = { x: pts[0][0], y: pts[0][1], w: pts[1][0] - pts[0][0], h: pts[1][1] - pts[0][1] }
+    const s = state.current
+    const moved = s.last ? Math.max(...['x', 'y', 'w', 'h'].map((k) => Math.abs(rect[k] - s.last[k]))) : Infinity
+    s.still = moved < 0.6 ? s.still + 1 : 0
+    s.last = rect
+    Object.assign(box.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` })
+    if (s.still < 3) {
+      box.classList.remove('is-on')
+      kick(200)
+      return
+    }
+    // OS pixels per screen pixel: roomy on a big monitor, but never so small it can't be used on a phone.
+    const scale = MathUtils.clamp(rect.w / 1100, 0.5, 1.4)
+    const next = `${Math.round(rect.w / scale)}x${Math.round(rect.h / scale)}x${scale.toFixed(3)}`
+    if (next !== s.sent) {
+      s.sent = next
+      onSize({ w: Math.round(rect.w / scale), h: Math.round(rect.h / scale), scale })
+    }
+    box.classList.add('is-on')
+  })
   return null
 }
 
-function World({ dark, lite, focus, hot, setHot, poke, pokes, ink, notes, phone, term, focusInput }) {
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+/**
+ * Warm the GPU before the first visible frame so the hand-off from the sketch doesn't stutter:
+ * shaders compile in the background, textures upload a few per frame, and only then does the
+ * render loop start and the scene fade in.
+ */
+function Ready({ onReady, onWarm }) {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        await gl.compileAsync(scene, camera)
+      } catch {
+        /* falls back to compiling on the first frame */
+      }
+      const textures = new Set()
+      scene.traverse((obj) => {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+        mats.forEach((m) => m && ['map', 'normalMap', 'gradientMap'].forEach((k) => m[k]?.isTexture && textures.add(m[k])))
+      })
+      let budget = performance.now() + 6
+      for (const tex of textures) {
+        if (!alive) return
+        gl.initTexture(tex)
+        if (performance.now() > budget) {
+          await nextFrame()
+          budget = performance.now() + 6
+        }
+      }
+      if (!alive) return
+      onWarm()
+      // Let a few real frames land (shadow maps, first layout) before showing the canvas.
+      for (let i = 0; i < 3; i++) await nextFrame()
+      if (alive) onReady?.()
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
+}
+
+function World({ dark, lite, focus, hot, setHot, poke, pokes, pen, notes, phone, unlocked }) {
   const mood = useRef({ night: dark ? 1 : 0, target: dark ? 1 : 0 })
   mood.current.target = dark ? 1 : 0
   const prop = { hot, setHot, poke, enabled: focus === 'desk' }
@@ -207,15 +440,17 @@ function World({ dark, lite, focus, hot, setHot, poke, pokes, ink, notes, phone,
       <Rig focus={focus} lite={lite} />
       <Lights mood={mood} lite={lite} />
       <Room mood={mood} />
+      <Posters />
       <Table />
+      <Chair {...prop} pokes={pokes.chair} />
       <Cactus {...prop} pokes={pokes.plant} />
       <PcTower mood={mood} />
       <Cat {...prop} pokes={pokes.cat} />
-      <Mug {...prop} pokes={pokes.mug} />
+      <Mug {...prop} pokes={pokes.mug} onPour={() => poke('plant')} />
       <Cassette {...prop} pokes={pokes.music} />
       <Phone {...prop} active={focus === 'phone'} control={phone} />
-      <Notepad {...prop} active={focus === 'paper'} ink={ink} notes={notes} />
-      <Computer {...prop} active={focus === 'pc'} mood={mood} term={term} focusInput={focusInput} />
+      <Notepad {...prop} {...pen} active={focus === 'paper'} notes={notes} />
+      <Computer {...prop} active={focus === 'pc'} mood={mood} dark={dark} locked={!unlocked} />
     </>
   )
 }
@@ -243,7 +478,7 @@ function deskShift(canvasWidth) {
 
 function view(focus, aspect, out, at) {
   if (focus === 'pc') {
-    const d = Math.max(0.42, 0.68 / aspect) / (2 * Math.tan(HALF_FOV))
+    const d = Math.max(0.42, 0.6 / aspect) / (2 * Math.tan(HALF_FOV))
     out.set(MONITOR.x, MONITOR.y, MONITOR.z + d)
     at.set(MONITOR.x, MONITOR.y, MONITOR.z)
   } else if (focus === 'phone') {
@@ -251,12 +486,15 @@ function view(focus, aspect, out, at) {
     out.set(PHONE.x, TOP + d, PHONE.z + 0.02)
     at.set(PHONE.x, TOP, PHONE.z)
   } else if (focus === 'paper') {
-    const d = Math.max(0.42, 0.34 / aspect) / (2 * Math.tan(HALF_FOV))
+    const d = Math.max(0.37, 0.3 / aspect) / (2 * Math.tan(HALF_FOV))
     out.set(PAPER.x, TOP + d, PAPER.z + 0.03)
     at.set(PAPER.x, TOP, PAPER.z)
   } else {
     out.set(0.02, 1.42, 2.3)
     at.set(0, 1.08, -0.1)
+    // Portrait screens: back away along the same line so the whole desk still fits across.
+    const k = MathUtils.clamp(1.3 / aspect, 1, 2.2)
+    if (k > 1) out.sub(at).multiplyScalar(k).add(at)
   }
 }
 
@@ -370,16 +608,16 @@ function Room({ mood }) {
         <shapeGeometry args={[wall]} />
         <Toon color="#f3c3a0" />
       </mesh>
-      <mesh position={[-1.7, 1.5, 0.6]} rotation={[0, Math.PI / 2, 0]} receiveShadow userData={{ noInk: true }}>
-        <planeGeometry args={[2.2, 3]} />
+      <mesh position={[-1.7, 1.5, 3]} rotation={[0, Math.PI / 2, 0]} receiveShadow userData={{ noInk: true }}>
+        <planeGeometry args={[7, 3]} />
         <Toon color="#efbb98" />
       </mesh>
-      <mesh position={[1.7, 1.5, 0.6]} rotation={[0, -Math.PI / 2, 0]} receiveShadow userData={{ noInk: true }}>
-        <planeGeometry args={[2.2, 3]} />
+      <mesh position={[1.7, 1.5, 3]} rotation={[0, -Math.PI / 2, 0]} receiveShadow userData={{ noInk: true }}>
+        <planeGeometry args={[7, 3]} />
         <Toon color="#efbb98" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.6]} receiveShadow userData={{ noInk: true }}>
-        <planeGeometry args={[3.6, 2.2]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 3]} receiveShadow userData={{ noInk: true }}>
+        <planeGeometry args={[3.6, 7]} />
         <Toon color="#b98a66" />
       </mesh>
 
@@ -418,11 +656,40 @@ function Room({ mood }) {
   )
 }
 
-function Mug({ pokes, ...prop }) {
+/** Coffee surface heights inside the mug. */
+const COFFEE = { full: 0.074, empty: 0.02 }
+/** Pot rim height and soil height above the desk for the (1.25× scaled) cactus pot. */
+const POT = { rim: 0.12, soil: 0.082 * 1.25, lipIn: 0.042 }
+/** The rim edge the mug tips over, in the cup's own frame (front of the rim). */
+const LIP = new Vector3(0, 0.09, 0.043)
+/** Watering timeline in seconds: carry over, tip, pour, tip back, carry home. */
+const POUR = { carry: 0.9, tip: 0.45, flow: 1.1, back: 0.4, home: 0.85 }
+const POUR_TOTAL = POUR.carry + POUR.tip + POUR.flow + POUR.back + POUR.home
+const MUG_TURN = -0.4
+
+/** Where the mug goes to water the cactus, worked out in the mug's own (rotated) frame. */
+function pourPose() {
+  const toMug = new Vector3(MUG.x - PLANT.x, 0, MUG.z - PLANT.z).normalize()
+  const lipWorld = new Vector3(PLANT.x, TOP + POT.rim + 0.03, PLANT.z).addScaledVector(toMug, POT.lipIn)
+  const lip = lipWorld.sub(new Vector3(MUG.x, TOP, MUG.z)).applyAxisAngle(new Vector3(0, 1, 0), -MUG_TURN)
+  const plant = new Vector3(PLANT.x - MUG.x, 0, PLANT.z - MUG.z).applyAxisAngle(new Vector3(0, 1, 0), -MUG_TURN)
+  const yaw = Math.atan2(plant.x - lip.x, plant.z - lip.z)
+  const base = lip.clone().sub(LIP.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw))
+  return { base, yaw }
+}
+
+function Mug({ pokes, onPour, ...prop }) {
   const cup = useRef()
-  const sip = useRef(-1)
+  const tilt = useRef()
+  const lip = useRef()
+  const stream = useRef()
+  const coffee = useRef()
   const puffs = useRef([])
-  const strength = useRef(1)
+  const pour = useRef(-1)
+  const poured = useRef(false)
+  const level = useRef({ now: COFFEE.full, target: COFFEE.full })
+  const pose = useMemo(() => pourPose(), [])
+  const tmp = useMemo(() => new Vector3(), [])
   const lathe = useMemo(() => {
     const pts = [
       [0, 0],
@@ -448,50 +715,108 @@ function Mug({ pokes, ...prop }) {
     ctx.stroke()
   })
 
+  // A full mug gets carried over and poured into the cactus; poking the empty mug refills it.
   useEffect(() => {
-    if (!pokes) return
-    sip.current = 0
-    kick(2000)
+    if (!pokes || pour.current >= 0) return
+    const l = level.current
+    if (l.target <= COFFEE.empty + 1e-4) {
+      l.target = COFFEE.full
+      kick(1500)
+      return
+    }
+    pour.current = 0
+    poured.current = false
+    kick(POUR_TOTAL * 1000 + 300)
   }, [pokes])
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime
-    if (sip.current >= 0) {
-      sip.current += Math.min(delta, 0.05)
-      const p = MathUtils.clamp(sip.current / 1.4, 0, 1)
-      const lift = Math.sin(Math.PI * p)
-      cup.current.position.y = lift * 0.06
-      cup.current.rotation.x = -lift * 0.5
-      strength.current = 1 + lift * 1.5
-      if (p >= 1) sip.current = -1
-    } else {
-      strength.current = 1
+    const dt = Math.min(delta, 0.05)
+    const l = level.current
+    let away = 0
+    let tip = 0
+    if (pour.current >= 0) {
+      const p = (pour.current += dt)
+      const s = MathUtils.smootherstep
+      const t1 = POUR.carry
+      const t2 = t1 + POUR.tip
+      const t3 = t2 + POUR.flow
+      const t4 = t3 + POUR.back
+      away = s(p, 0, t1) * (1 - s(p, t4, POUR_TOTAL))
+      tip = s(p, t1, t2) * (1 - s(p, t3, t4))
+      if (p > t2 && p < t3) l.target = COFFEE.empty
+      if (!poured.current && p > t2 + POUR.flow * 0.5) {
+        poured.current = true
+        onPour?.()
+      }
+      if (p >= POUR_TOTAL) pour.current = -1
     }
+
+    // Carry along an arc (up, over, down), turning to face the pot on the way.
+    const c = cup.current
+    c.position.copy(pose.base).multiplyScalar(away)
+    c.position.y += Math.sin(Math.PI * Math.min(away, 1)) * 0.05 * (1 - tip)
+    c.rotation.y = pose.yaw * away
+    tilt.current.rotation.x = tip * 1.95
+
+    if (Math.abs(l.target - l.now) > 1e-4) {
+      l.now += (l.target - l.now) * (1 - Math.exp(-dt * (tip > 0 ? 2.2 : 4)))
+      kick(60)
+    } else l.now = l.target
+    coffee.current.position.y = l.now
+    coffee.current.visible = l.now > COFFEE.empty + 0.001 && tip < 0.45
+
+    // The stream falls straight from the lip to the soil while the coffee runs out.
+    const flowing = tip > 0.6 && l.now > COFFEE.empty + 0.002
+    stream.current.visible = flowing
+    if (flowing) {
+      lip.current.getWorldPosition(tmp)
+      stream.current.parent.worldToLocal(tmp)
+      const soilY = POT.soil
+      const len = Math.max(tmp.y - soilY, 0.001)
+      stream.current.position.set(tmp.x, soilY + len / 2, tmp.z)
+      const wob = 1 + Math.sin(t * 40) * 0.12
+      stream.current.scale.set(wob, len, wob)
+    }
+
+    // Steam rides with the cup, hides while pouring, and stops once the mug is empty.
+    const fill = MathUtils.clamp((l.now - COFFEE.empty) / (COFFEE.full - COFFEE.empty), 0, 1)
+    const strength = (1 - away) * Math.min(1, fill * 3)
+    const at = c.position
     puffs.current.forEach((sprite, i) => {
       const q = (t * 0.28 + i / puffs.current.length) % 1
-      sprite.position.set(Math.sin(t * 0.8 + i * 2.1) * 0.012, 0.1 + q * 0.13, 0)
+      sprite.position.set(at.x + Math.sin(t * 0.8 + i * 2.1) * 0.012, at.y + 0.1 + q * 0.13, at.z)
       sprite.scale.set(0.045 + q * 0.03, 0.09, 1)
-      sprite.material.opacity = Math.sin(Math.PI * q) * 0.42 * Math.min(strength.current, 1.8)
+      sprite.material.opacity = Math.sin(Math.PI * q) * 0.42 * strength
     })
   })
 
   return (
-    <Prop id="mug" {...prop} position={[MUG.x, TOP, MUG.z]} rotation={[0, -0.4, 0]}>
+    <Prop id="mug" {...prop} position={[MUG.x, TOP, MUG.z]} rotation={[0, MUG_TURN, 0]}>
       <group ref={cup}>
-        <mesh geometry={lathe} castShadow receiveShadow>
-          <Toon color="#ece2d6" side={2} />
-        </mesh>
-        <mesh position={[0, 0.074, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noInk: true }}>
-          <circleGeometry args={[0.039, 48]} />
-          <Toon color="#4a2c1c" />
-        </mesh>
-        <mesh position={[0.045, 0.048, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
-          <torusGeometry args={[0.022, 0.0065, 20, 40, Math.PI]} />
-          <Toon color="#ece2d6" />
-        </mesh>
+        <group ref={tilt} position={LIP.toArray()}>
+          <object3D ref={lip} />
+          <group position={LIP.clone().negate().toArray()}>
+            <mesh geometry={lathe} castShadow receiveShadow>
+              <Toon color="#ece2d6" side={2} />
+            </mesh>
+            <mesh ref={coffee} position={[0, COFFEE.full, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noInk: true }}>
+              <circleGeometry args={[0.0385, 48]} />
+              <Toon color="#4a2c1c" />
+            </mesh>
+            <mesh position={[0.045, 0.048, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
+              <torusGeometry args={[0.022, 0.0065, 20, 40, Math.PI]} />
+              <Toon color="#ece2d6" />
+            </mesh>
+          </group>
+        </group>
       </group>
+      <mesh ref={stream} visible={false} raycast={noHit} userData={{ noInk: true }}>
+        <cylinderGeometry args={[0.0035, 0.0045, 1, 10, 1, true]} />
+        <Toon color="#4a2c1c" />
+      </mesh>
       {[0, 1, 2].map((i) => (
-        <sprite key={i} ref={(el) => (puffs.current[i] = el)} userData={{ noInk: true }}>
+        <sprite key={i} ref={(el) => (puffs.current[i] = el)} raycast={noHit} userData={{ noInk: true }}>
           <spriteMaterial map={steam} transparent depthWrite={false} opacity={0} />
         </sprite>
       ))}

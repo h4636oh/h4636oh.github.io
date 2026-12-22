@@ -8,6 +8,8 @@ export const MUG = { x: -0.44, z: 0.14 }
 export const PLANT = { x: -0.58, z: -0.1 }
 export const PHONE = { x: 0.29, z: 0.16, turn: 0.3 }
 export const WALL_Z = -0.42
+/** Pulled out in front of the desk, swung a little toward the paper. */
+export const CHAIR = { x: -0.06, z: 0.46, turn: 0.28 }
 /** Top of the window sill. */
 export const SILL = { y: 1.1015, z: WALL_Z + 0.06, d: 0.16 }
 export const RADIO = { x: 0.53, z: SILL.z + 0.005 }

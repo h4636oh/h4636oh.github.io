@@ -12,7 +12,6 @@ import {
 } from 'three'
 
 export const INK = '#262223'
-export const COPPER = '#fa6e5a'
 
 const tones = new Uint8Array([70, 140, 200, 255])
 export const gradientMap = new DataTexture(tones, tones.length, 1, RedFormat)
@@ -73,8 +72,8 @@ export function inkMat(width = 1.6) {
   })
 }
 
-/** Adds back-face hulls to every mesh under `ref` and tints them copper while `hot`. */
-export function useInk(ref, material, hot = false) {
+/** Adds back-face ink hulls to every mesh under `ref`. */
+export function useInk(ref, material) {
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
@@ -90,11 +89,6 @@ export function useInk(ref, material, hot = false) {
     })
     return () => hulls.forEach((hull) => hull.removeFromParent())
   }, [ref, material])
-
-  useLayoutEffect(() => {
-    material.uniforms.color.value.set(hot ? COPPER : INK)
-    material.uniforms.width.value = hot ? 2.6 : 1.6
-  }, [material, hot])
 }
 
 export function shadows(root, cast = true) {

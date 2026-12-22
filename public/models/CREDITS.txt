@@ -5,3 +5,17 @@ stationery.glb  stationery_supplies   https://polyhaven.com/a/stationery_supplie
 The desk, cactus, cat, PC, monitor, keyboard, mouse, mug, phone and tape player are built in code (src/desk).
 The tape player's design is inspired by "Stylized Cassette Player" by Dalopera3D on Sketchfab; no files from it are used.
 sky-day.webp / sky-night.webp are crops of the site's own desk illustrations.
+
+Wall posters (public/models/posters/*.webp) are cropped and resized photos from Wikimedia Commons.
+The crops are shared under the same licence as each original.
+
+f1-redbull.webp  Lukas Raich, CC BY-SA 4.0  https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2023_Nr._1_(1).jpg
+f1-ferrari.webp  Lukas Raich, CC BY-SA 4.0  https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2023_Nr._16_(1).jpg
+f1-mclaren.webp  Lukas Raich, CC BY-SA 4.0  https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2023_Nr._4_(1).jpg
+moto-portimao.webp  Box Repsol, CC BY 2.0  https://commons.wikimedia.org/wiki/File:MArc_M%C3%A1rquez_y_Pol_Espargar%C3%B3._GP_de_Portugal_2021_(51123225774).jpg
+moto-desmosedici.webp  Davide Restivo from Aarau, Switzerland, CC BY-SA 2.0  https://commons.wikimedia.org/wiki/File:Ducati_Desmosedici_RR_number_8.jpg
+moto-jerez.webp  José Manuel P. Saavedra, CC BY 2.0  https://commons.wikimedia.org/wiki/File:Jerez13web_moto_gp.jpg
+
+Fonts (public/fonts)
+- Pixelify Sans by Stefie Justprince, SIL Open Font License 1.1 — https://fonts.google.com/specimen/Pixelify+Sans
+- VT323 by Peter Hull, SIL Open Font License 1.1 — https://fonts.google.com/specimen/VT323

@@ -445,7 +445,7 @@ h2 {
   pointer-events: none;
 }
 @keyframes art-in {
-  from { opacity: 0; transform: translateX(60px) scale(1.08); filter: blur(10px); }
+  from { opacity: 0; transform: translateX(60px) scale(1.08); }
 }
 .scene-poster, .desk { position: absolute; inset: 0; transition: opacity 900ms ease; }
 .scene-poster img {
@@ -460,9 +460,99 @@ h2 {
 .scene-night { opacity: 0; transition: opacity 1600ms ease; }
 [data-theme="dark"] .scene-night { opacity: 1; }
 
+/* Loading sketch: the desk inked stroke by stroke, then washed with colour, until the 3D desk takes over. */
+.desk-sketch {
+  --sketch-sky: #bfd6ee;
+  --sketch-screen: #262a33;
+  --sketch-wood: #d6a374;
+  --sketch-case: #eceef3;
+  --sketch-paper: #fbf6ec;
+  --sketch-pot: #e9b99a;
+  --sketch-cactus: #7fae6e;
+  --sketch-cat: #f0a35e;
+  position: absolute;
+  top: 4%;
+  left: 26%;
+  width: 68%;
+  height: 92%;
+  color: var(--ink);
+  transition: opacity 700ms ease, transform 1100ms var(--ease);
+  will-change: opacity, transform;
+}
+[data-theme="dark"] .desk-sketch { --sketch-sky: #2c3a63; --sketch-wood: #7a5a44; --sketch-case: #c9ccd6; --sketch-paper: #d8d2c6; }
+.desk-sketch svg { width: 100%; height: 100%; overflow: visible; }
+.sketch-ink path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sketch-draw 750ms var(--ease) calc(var(--i) * 45ms + 150ms) forwards;
+}
+@keyframes sketch-draw { to { stroke-dashoffset: 0; } }
+.sketch-wash path { opacity: 0; animation: sketch-wash 900ms ease calc(var(--i) * 90ms + 1500ms) forwards; }
+@keyframes sketch-wash { to { opacity: 0.7; } }
+.sketch-ink .sketch-steam {
+  stroke-width: 2;
+  opacity: 0.55;
+  animation: sketch-steam 2.4s ease-in-out 1.9s infinite;
+}
+@keyframes sketch-steam {
+  0% { stroke-dashoffset: 1; }
+  50% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1; }
+}
+.sketch-ink .sketch-caret {
+  stroke: var(--copper);
+  stroke-width: 5;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: sketch-blink 1s steps(1) 2s infinite;
+}
+@keyframes sketch-blink { 50% { opacity: 1; } }
+.scene.is-ready .desk-sketch { opacity: 0; transform: scale(0.98); transition-duration: 450ms, 900ms; pointer-events: none; }
+
+/* Hand-off: the sketch fades out, a line of text holds the stage, then the 3D desk fades in behind it. */
+.desk-hello {
+  position: absolute;
+  top: 4%;
+  left: 26%;
+  width: 68%;
+  height: 92%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  visibility: hidden;
+}
+.desk-hello p {
+  position: relative;
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(2rem, 4.4vw, 3.6rem);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.desk-hello p > span { color: var(--copper); }
+.desk-hello svg { position: absolute; left: 0; bottom: -0.35em; width: 100%; height: 0.4em; overflow: visible; }
+.desk-hello path { fill: none; stroke: var(--copper); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.scene.is-ready .desk-hello { visibility: visible; animation: hello 2000ms ease 250ms both; }
+.scene.is-ready .desk-hello path { animation: sketch-draw 700ms var(--ease) 650ms forwards; }
+@keyframes hello {
+  0% { opacity: 0; transform: translateY(14px); }
+  22%, 72% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); visibility: hidden; }
+}
+.scene.is-3d.is-ready .desk { transition-delay: 1500ms; }
+.scene.is-3d.is-warm .desk { transition: opacity 450ms ease; transition-delay: 0ms; }
+
 /* 3D desk: fades in over the poster once the models are on the GPU. */
 .scene.is-3d { pointer-events: auto; transition: mask-size 600ms var(--ease); }
 .scene.is-ready .scene-poster { opacity: 0; pointer-events: none; }
+.desk-slot, .desk-host { position: absolute; inset: 0; }
 .desk { opacity: 0; }
 .scene.is-ready .desk { opacity: 1; }
 .desk-canvas { touch-action: pan-y; }
@@ -483,6 +573,8 @@ h2 {
 .home.is-focused .hero, .home.is-focused .spotify-art { opacity: 0; pointer-events: none; }
 .home.is-focused .hero { transform: translateX(-40px); }
 .home.is-focused .scene { mask-image: none; -webkit-mask-image: none; }
+/* On screens wider than 16:9 the scene leaves a paper strip on the left; fill the width while zoomed in. */
+.home.is-focused .scene { left: 0; width: 100%; aspect-ratio: auto; }
 
 .desk-bar {
   position: fixed;
@@ -517,11 +609,39 @@ h2 {
   border-radius: 999px;
   background: var(--swatch);
   box-shadow: 0 0 0 2px var(--paper);
+  outline: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  outline-offset: -1px;
   transition: transform 200ms var(--ease), box-shadow 200ms ease;
 }
-.ink-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); transform: scale(1.1); }
+.ink-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); transform: scale(1.1); }
+.ink-swatch:hover { transform: scale(1.15); }
+.pen-tools { gap: 0.2rem; padding: 0.3rem 0.4rem; }
+.tool-group { display: flex; align-items: center; gap: 0.35rem; padding: 0 0.45rem; }
+.tool-group + .tool-group { border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.desk-tools .icon-button.tool[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.desk-tools .icon-button:disabled { opacity: 0.35; pointer-events: none; }
+.size-dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 30px;
+  border-radius: 999px;
+}
+.size-dot::before {
+  content: "";
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+  transition: background-color 200ms ease, transform 200ms var(--ease);
+}
+.size-dot:hover::before { transform: scale(1.2); }
+.size-dot[aria-checked="true"]::before { background: var(--ink); }
 .desk-hotspots { position: absolute; left: 50%; bottom: 1.25rem; z-index: 3; transform: translateX(-50%); }
 .desk-hotspots button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   padding: 0.55rem 1rem;
   border-radius: 999px;
   background: var(--ink);
@@ -614,6 +734,7 @@ h2 {
   background: linear-gradient(to bottom, rgb(0 0 0 / 70%), transparent);
 }
 .spotify-art-meta svg { flex: none; color: #1ed760; }
+.spotify-art-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .spotify-art:hover {
   transform: translateY(28%) rotate(2deg);
   box-shadow:
@@ -1270,6 +1391,12 @@ h2 {
   .menu { display: inline-flex; }
   .nav-current { display: block; }
   .nav-mark { width: 2.95rem; height: 2.95rem; }
+  /* The logo doubles as the menu button here. */
+  .brand-mark { display: none; }
+  .menu:has(.menu-mark) { width: auto; height: auto; margin-right: 0.25rem; background: none; }
+  .menu-mark { transition: transform 450ms var(--ease); }
+  .menu[aria-expanded="true"] .menu-mark { transform: rotate(90deg); }
+  .menu:active .menu-mark { scale: 0.92; }
   .menu, .nav-current, .nav-tools, .nav-mark { position: relative; z-index: 2; }
   .nav::before { z-index: 1; }
   .pill { display: none; }
@@ -1326,7 +1453,47 @@ h2 {
     mask-image: linear-gradient(to bottom, #000 60%, transparent);
     -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
   }
+  /* The live desk gets a tall portrait stage (the camera backs off to fit) and visible tap chips. */
+  .scene.is-3d {
+    aspect-ratio: auto;
+    height: min(72svh, 135vw);
+    mask-image: linear-gradient(to bottom, #000 88%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent);
+  }
   .hero { margin-top: -2rem; }
+  .scene.is-3d + .hero { margin-top: 0; }
+  .desk-sketch, .desk-hello { top: 16%; left: 5%; width: 90%; height: 70%; }
+  .desk-hotspots {
+    left: 0;
+    right: 0;
+    bottom: 1.6rem;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.25rem 1.25rem;
+    overflow-x: auto;
+    transform: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    animation: rise 600ms var(--ease) 400ms backwards;
+  }
+  .desk-hotspots::-webkit-scrollbar { display: none; }
+  .desk-hotspots button,
+  .desk-hotspots button:not(:focus-visible) {
+    position: static;
+    flex: none;
+    width: auto;
+    height: auto;
+    padding: 0.5rem 0.85rem;
+    overflow: visible;
+    clip-path: none;
+    font-size: 0.85rem;
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+  }
+  .desk-hotspots button:active { transform: scale(0.95); }
+  .pen-tools { flex-wrap: wrap; justify-content: center; border-radius: 1.4rem; }
+  .pen-tools .tool-group + .tool-group { border-left: 0; }
   .home.is-focused .scene {
     position: fixed;
     inset: 0;
@@ -1337,14 +1504,35 @@ h2 {
     aspect-ratio: auto;
   }
   .home { overflow: hidden; }
+  /* Phones: a "now playing" row under the buttons instead of a card peeking off the bottom edge. */
   .spotify-art {
-    position: absolute;
-    right: 1.25rem;
-    bottom: 0;
-    width: min(160px, 42vw);
-    transform: translateY(58%) rotate(4deg);
+    position: relative;
+    right: auto;
+    bottom: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    max-width: 26rem;
+    margin-top: -0.75rem;
+    padding: 0.55rem 0.9rem 0.55rem 0.55rem;
+    border-radius: 16px;
+    transform: none;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    box-shadow: 0 0 0 1px var(--line);
   }
-  .spotify-art:hover { transform: translateY(24%) rotate(1.5deg); }
+  .spotify-art:hover, .spotify-art:active { transform: scale(0.98); box-shadow: 0 0 0 1px var(--line); }
+  .spotify-art img { flex: none; width: 56px; height: 56px; border-radius: 10px; }
+  .spotify-art-meta {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 0.8rem;
+  }
+  .spotify-art::after { content: "\2197"; flex: none; color: var(--soft); font-size: 1.1rem; }
   .about-grid { grid-template-columns: 1fr; }
   .about-copy { padding-right: 0; }
   .resume-col { border-left: 0; border-top: 1px solid var(--line); margin-top: 1.5rem; padding: 1.5rem 0 0; }
@@ -1390,64 +1578,65 @@ h2 {
   transition: opacity 200ms ease;
 }
 .cursor-dot.is-on, .cursor-ring.is-on { opacity: 1; }
-.cursor-dot::before {
-  content: "";
+
+/* The pointer: a sharp ink arrow outlined in paper so it reads on any background. */
+.cursor-dot svg {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 999px;
-  background: var(--ink);
-  transition: transform 200ms var(--ease);
+  top: -2px;
+  left: -2px;
+  overflow: visible;
+  transform-origin: 2px 2px;
+  transition: transform 220ms var(--ease), opacity 150ms ease;
 }
+.cursor-dot path {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  stroke-linejoin: miter;
+  transition: fill 200ms ease;
+}
+.cursor-dot[data-state="pointer"] svg,
+.cursor-dot[data-state="external"] svg { transform: rotate(-14deg) scale(1.08); }
+.cursor-dot[data-state="pointer"] path,
+.cursor-dot[data-state="external"] path,
+.cursor-dot[data-state="grab"] path { fill: var(--copper); }
+.cursor-dot[data-state="grab"] svg { transform: rotate(10deg) scale(1.05); }
+.cursor-dot[data-state="text"] svg { opacity: 0; transform: scale(0.6); }
+.has-cursor:has(.cursor-ring.is-down) .cursor-dot svg { transform: scale(0.86); }
+
+/* The lagging companion: hidden by default; a square badge on new-tab links, an I-beam over text. */
 .cursor-ring::before {
   content: "";
   position: absolute;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
-  border-radius: 999px;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
-  transition: width 300ms var(--ease), height 300ms var(--ease), margin 300ms var(--ease), border-radius 300ms var(--ease), background-color 250ms ease, border-color 250ms ease, transform 200ms var(--ease);
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: width 220ms var(--ease), height 220ms var(--ease), margin 220ms var(--ease), opacity 150ms ease, background-color 200ms ease;
 }
 .cursor-ring svg {
   position: absolute;
-  margin: -8px 0 0 -8px;
+  margin: 13px 0 0 13px;
   color: var(--paper);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity 200ms ease, transform 300ms var(--ease);
+  transition: opacity 200ms ease, transform 260ms var(--ease);
 }
-.cursor-ring[data-state="pointer"]::before,
 .cursor-ring[data-state="external"]::before {
-  width: 56px;
-  height: 56px;
-  margin: -28px 0 0 -28px;
-  border-color: var(--copper);
-  background: color-mix(in srgb, var(--copper) 16%, transparent);
+  width: 22px;
+  height: 22px;
+  margin: 10px 0 0 10px;
+  border-radius: 3px;
+  background: var(--copper);
+  opacity: 1;
 }
-.cursor-ring[data-state="external"]::before { background: var(--copper); }
-.cursor-ring[data-state="external"] svg { opacity: 1; transform: none; }
-.cursor-dot[data-state="pointer"]::before,
-.cursor-dot[data-state="external"]::before,
-.cursor-dot[data-state="text"]::before { transform: scale(0); }
+.cursor-ring[data-state="external"] svg { opacity: 1; transform: scale(0.8); }
 .cursor-ring[data-state="text"]::before {
   width: 2px;
-  height: 26px;
-  margin: -13px 0 0 -1px;
-  border-radius: 2px;
-  border-color: transparent;
+  height: 24px;
+  margin: -12px 0 0 -1px;
   background: var(--ink);
+  opacity: 1;
 }
-.cursor-ring[data-state="grab"]::before {
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
-  border-style: dashed;
-  border-color: var(--copper);
-}
-.cursor-ring.is-down::before { transform: scale(0.8); }
-.cursor-ring.is-down[data-state="grab"]::before { background: color-mix(in srgb, var(--copper) 30%, transparent); transform: scale(0.65); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

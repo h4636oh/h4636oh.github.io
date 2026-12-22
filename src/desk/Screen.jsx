@@ -6,15 +6,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { gradientMap } from './toon'
 import { KEYBOARD, MONITOR, TOP, kick } from './layout'
 import { Prop, Toon } from './parts.jsx'
-import { APPS } from './terminal'
+import { paintPixel } from './pixel.jsx'
 import { site } from '../content/site'
 
 const SCREEN = { w: MONITOR.w - 0.03, h: MONITOR.h - 0.03 }
 const PX = { w: 1600, h: Math.round((1600 * SCREEN.h) / SCREEN.w) }
-const FONT = '"IBM Plex Mono", ui-monospace, monospace'
-const BAR = 64
-const DOCK = 84
-const LINE = 40
 
 const ROWS = [
   [['Backquote'], ...'1234567890'.split('').map((d) => [`Digit${d}`]), ['Minus'], ['Equal'], ['Backspace', 2]],
@@ -37,98 +33,148 @@ function layoutKeys() {
   return keys
 }
 
-function dockRects(ctx) {
-  ctx.font = `28px ${FONT}`
-  const pad = 30
-  const widths = APPS.map(([label]) => ctx.measureText(label).width + pad * 2)
-  const gap = 18
-  let x = (PX.w - widths.reduce((a, b) => a + b, 0) - gap * (APPS.length - 1)) / 2
-  return APPS.map(([label, href], i) => {
-    const rect = { label, href, x, y: PX.h - DOCK + 16, w: widths[i], h: DOCK - 32 }
-    x += widths[i] + gap
-    return rect
-  })
+/** deskOS's wallpapers and icons (Os.jsx), so the idle screen matches the live desktop. */
+const WALLS = { grape: '#7b5cff', teal: '#16a596', coral: '#ff7a59', night: '#24204a' }
+const ICONS = [
+  ['My Files', 'folder'],
+  ['Web Browser', 'globe'],
+  ['Terminal', 'terminal'],
+  ['Resume.pdf', 'doc'],
+  ['Mail', 'mail'],
+  ['Notepad', 'notes'],
+  ['Control Panel', 'gear'],
+]
+const UI_FONT = '"Pixelify Sans", ui-monospace, monospace'
+
+/** A flat box with a 2px ink outline and a hard offset shadow, in OS pixels (u = canvas px per OS px). */
+function box(ctx, x, y, w, h, u, fill, shadow = 0) {
+  ctx.fillStyle = '#141414'
+  if (shadow) ctx.fillRect(x + shadow * u, y + shadow * u, w, h)
+  ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = fill
+  ctx.fillRect(x + 2 * u, y + 2 * u, w - 4 * u, h - 4 * u)
 }
 
-function wrap(ctx, text, max) {
-  const out = []
-  let line = ''
-  for (const word of text.split(/(\s+)/)) {
-    if (ctx.measureText(line + word).width > max && line.trim()) {
-      out.push(line.trimEnd())
-      line = word.trimStart()
-    } else line += word
-  }
-  out.push(line)
-  return out
-}
-
-function drawScreen(ctx, { lines, value, caret, hover }) {
-  ctx.fillStyle = '#16181d'
+function wallpaper(ctx, wall, u) {
+  ctx.fillStyle = WALLS[wall] || WALLS.grape
   ctx.fillRect(0, 0, PX.w, PX.h)
-
-  ctx.fillStyle = '#22252c'
-  ctx.fillRect(0, 0, PX.w, BAR)
-  ;['#ff5f57', '#febc2e', '#28c840'].forEach((color, i) => {
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.arc(36 + i * 30, BAR / 2, 9, 0, Math.PI * 2)
-    ctx.fill()
-  })
-  ctx.fillStyle = '#9a968f'
-  ctx.font = `26px ${FONT}`
-  ctx.textBaseline = 'middle'
-  ctx.fillText(`${site.github.split('/').pop()}@desk: ~`, 140, BAR / 2 + 1)
-
-  ctx.font = `30px ${FONT}`
-  const max = PX.w - 72
-  const rows = []
-  lines.forEach((line) => wrap(ctx, line, max).forEach((part, i) => rows.push({ text: part, cmd: i === 0 && line.startsWith('$ ') })))
-  const prompt = `$ ${value}`
-  const promptRows = wrap(ctx, prompt, max)
-  const fit = Math.floor((PX.h - BAR - DOCK - 28) / LINE)
-  const shown = rows.slice(Math.max(0, rows.length - (fit - promptRows.length)))
-  let y = BAR + 22 + LINE / 2
-  shown.forEach((row) => {
-    ctx.fillStyle = row.cmd ? '#fa6e5a' : '#e9e2d6'
-    ctx.fillText(row.text, 36, y)
-    y += LINE
-  })
-  promptRows.forEach((part, i) => {
-    if (i === 0) {
-      ctx.fillStyle = '#fa6e5a'
-      ctx.fillText('$', 36, y)
-      ctx.fillStyle = '#e9e2d6'
-      ctx.fillText(part.slice(1), 36 + ctx.measureText('$').width, y)
-    } else {
-      ctx.fillStyle = '#e9e2d6'
-      ctx.fillText(part, 36, y)
-    }
-    if (i === promptRows.length - 1 && caret) {
-      ctx.fillStyle = '#fa6e5a'
-      ctx.fillRect(36 + ctx.measureText(part).width + 4, y - 17, 16, 34)
-    }
-    y += LINE
-  })
-
-  ctx.fillStyle = '#1d2026'
-  ctx.fillRect(0, PX.h - DOCK, PX.w, DOCK)
-  dockRects(ctx).forEach((rect) => {
-    ctx.fillStyle = hover === rect.label ? '#fa6e5a' : '#2a2e36'
-    ctx.beginPath()
-    ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 12)
-    ctx.fill()
-    ctx.fillStyle = hover === rect.label ? '#16181d' : '#e9e2d6'
-    ctx.font = `28px ${FONT}`
-    ctx.fillText(rect.label, rect.x + 30, rect.y + rect.h / 2 + 1)
-  })
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'
+  for (let y = 9 * u; y < PX.h; y += 18 * u) {
+    for (let x = 9 * u; x < PX.w; x += 18 * u) ctx.fillRect(x - u, y - u, 2 * u, 2 * u)
+  }
 }
 
-export function Computer({ active, mood, term, focusInput, ...prop }) {
+/** Text with deskOS's hard 3px ink shadow. */
+function popText(ctx, text, x, y, u, shadow = 3) {
+  const fill = ctx.fillStyle
+  ctx.fillStyle = '#141414'
+  ctx.fillText(text, x + shadow * u, y + shadow * u)
+  ctx.fillStyle = fill
+  ctx.fillText(text, x, y)
+}
+
+/** The lock screen as a still picture, laid out like the live one in Os.jsx (Lock). */
+function drawLock(ctx, { wall }) {
+  const u = PX.w / 1100
+  const H = PX.h / u
+  wallpaper(ctx, wall, u)
+  const now = new Date()
+  const cardH = 236
+  const total = 64 + 22 + 22 + cardH
+  const top = (H - total) / 2
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `700 ${64 * u}px ${UI_FONT}`
+  popText(ctx, now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), PX.w / 2, top * u, u)
+  ctx.font = `${16 * u}px ${UI_FONT}`
+  ctx.fillStyle = '#ffffff'
+  popText(ctx, now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), PX.w / 2, (top + 66) * u, u)
+
+  const cw = 340
+  const cx = (1100 - cw) / 2
+  const cy = top + 64 + 22 + 22
+  box(ctx, cx * u, cy * u, cw * u, cardH * u, u, '#fff8ea', 6)
+  const fy = cy + 22
+  ctx.fillStyle = '#141414'
+  ctx.beginPath()
+  ctx.arc(553 * u, (fy + 45) * u, 42 * u, 0, Math.PI * 2)
+  ctx.arc(550 * u, (fy + 42) * u, 42 * u, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ffd23f'
+  ctx.beginPath()
+  ctx.arc(550 * u, (fy + 42) * u, 40 * u, 0, Math.PI * 2)
+  ctx.fill()
+  paintPixel(ctx, 'user', (550 - 32) * u, (fy + 10) * u, 64 * u)
+  ctx.fillStyle = '#141414'
+  ctx.font = `700 ${20 * u}px ${UI_FONT}`
+  ctx.fillText(site.givenName, PX.w / 2, (fy + 94) * u)
+  const ry = fy + 126
+  box(ctx, (cx + 22) * u, ry * u, (cw - 44 - 50) * u, 34 * u, u, '#ffffff')
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = `${15 * u}px ${UI_FONT}`
+  ctx.fillStyle = '#8a877f'
+  ctx.fillText('Password', (cx + 34) * u, (ry + 17) * u)
+  box(ctx, (cx + cw - 22 - 42) * u, ry * u, 42 * u, 34 * u, u, '#ffd23f', 3)
+  ctx.fillStyle = '#141414'
+  ctx.textAlign = 'center'
+  ctx.font = `700 ${18 * u}px ${UI_FONT}`
+  ctx.fillText('>', (cx + cw - 22 - 21) * u, (ry + 17) * u)
+  ctx.font = `${13 * u}px ${UI_FONT}`
+  ctx.fillStyle = '#5d5850'
+  ctx.fillText('This computer is locked.', PX.w / 2, (ry + 58) * u)
+}
+
+/** The desktop as a still picture: dotted wallpaper, icon column and taskbar, in deskOS proportions. */
+function drawScreen(ctx, { wall }) {
+  const u = PX.w / 1100
+  wallpaper(ctx, wall, u)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  ctx.font = `${13 * u}px ${UI_FONT}`
+  const rows = Math.max(1, Math.floor((PX.h - 66 * u) / (86 * u)))
+  ICONS.forEach(([label, icon], i) => {
+    const cx = 10 * u + 42 * u + Math.floor(i / rows) * 88 * u
+    const y = 14 * u + 4 * u + (i % rows) * 86 * u
+    ctx.globalAlpha = 0.45
+    paintPixel(ctx, icon, cx - 20 * u + 3 * u, y + 3 * u, 40 * u)
+    ctx.globalAlpha = 1
+    paintPixel(ctx, icon, cx - 20 * u, y, 40 * u)
+    ctx.fillStyle = '#141414'
+    ctx.fillText(label, cx + 2 * u, y + 47 * u)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(label, cx, y + 45 * u)
+  })
+
+  const bar = 40 * u
+  const top = PX.h - bar
+  ctx.fillStyle = '#141414'
+  ctx.fillRect(0, top, PX.w, bar)
+  ctx.fillStyle = '#fff8ea'
+  ctx.fillRect(0, top + 2 * u, PX.w, bar - 2 * u)
+  const inner = bar - 12 * u
+  box(ctx, 6 * u, top + 7 * u, 74 * u, inner - 2 * u, u, '#ffd23f', 2)
+  paintPixel(ctx, 'star', 14 * u, top + bar / 2 - 8 * u, 18 * u)
+  ctx.fillStyle = '#141414'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = `700 ${14 * u}px ${UI_FONT}`
+  ctx.fillText('Start', 37 * u, top + bar / 2 + u)
+
+  const trayW = 120 * u
+  box(ctx, PX.w - trayW - 6 * u, top + 7 * u, trayW, inner, u, '#ffffff')
+  paintPixel(ctx, 'moon', PX.w - trayW + 4 * u, top + bar / 2 - 8 * u, 18 * u)
+  const now = new Date()
+  ctx.textAlign = 'right'
+  ctx.fillText(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), PX.w - 18 * u, top + bar / 2 + u)
+}
+
+export function Computer({ active, mood, dark, locked, ...prop }) {
   const invalidate = useThree((s) => s.invalidate)
   const glow = useRef()
   const screen = useRef()
-  const state = useRef({ caret: true, hover: null })
 
   const { ctx, texture } = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -140,59 +186,33 @@ export function Computer({ active, mood, term, focusInput, ...prop }) {
     return { ctx: canvas.getContext('2d'), texture }
   }, [])
 
-  const redraw = () => {
-    drawScreen(ctx, { lines: term.lines, value: term.value, caret: active && state.current.caret, hover: state.current.hover })
+  const redraw = useRef(() => {})
+  redraw.current = () => {
+    const wall = localStorage.getItem('desk-os-wall') || 'grape'
+    if (locked) drawLock(ctx, { wall })
+    else drawScreen(ctx, { wall })
     texture.needsUpdate = true
     invalidate()
   }
-  const redrawRef = useRef(redraw)
-  useLayoutEffect(() => {
-    redrawRef.current = redraw
-    redraw()
-  })
+  useLayoutEffect(() => redraw.current(), [dark, active, locked])
 
+  // Repaint for a new wallpaper, once the UI font arrives, and every minute for the clock.
   useEffect(() => {
-    document.fonts?.load(`30px ${FONT}`).then(() => redrawRef.current())
+    const paint = () => redraw.current()
+    document.fonts?.load(`700 14px ${UI_FONT}`).then(paint)
+    window.addEventListener('desk-os-wall', paint)
+    const id = window.setInterval(paint, 60000)
+    return () => {
+      window.removeEventListener('desk-os-wall', paint)
+      window.clearInterval(id)
+    }
   }, [])
-
-  useEffect(() => {
-    if (!active) return
-    const id = window.setInterval(() => {
-      state.current.caret = !state.current.caret
-      redrawRef.current()
-    }, 530)
-    return () => window.clearInterval(id)
-  }, [active])
 
   useFrame(() => {
     const n = mood.current.night
     glow.current.intensity = 0.15 + n * 0.5
     screen.current.color.setScalar(0.88 + n * 0.12)
   })
-
-  function hit(uv) {
-    if (!uv) return null
-    const x = uv.x * PX.w
-    const y = (1 - uv.y) * PX.h
-    return dockRects(ctx).find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null
-  }
-
-  function onMove(event) {
-    if (!active) return
-    const label = hit(event.uv)?.label || null
-    if (label === state.current.hover) return
-    state.current.hover = label
-    document.querySelector('.desk')?.classList.toggle('is-hot', !!label)
-    redraw()
-  }
-
-  function onClick(event) {
-    if (!active) return
-    event.stopPropagation()
-    const app = hit(event.uv)
-    if (app) term.openApp(app.href)
-    else focusInput()
-  }
 
   const standH = MONITOR.y - TOP
   const mouse = useMemo(() => mouseGeometry(), [])
@@ -202,7 +222,7 @@ export function Computer({ active, mood, term, focusInput, ...prop }) {
         <RoundedBox args={[MONITOR.w, MONITOR.h, 0.024]} radius={0.008} smoothness={4} castShadow receiveShadow>
           <Toon color="#d3d5da" />
         </RoundedBox>
-        <mesh position={[0, 0, 0.0122]} userData={{ noInk: true }} onPointerMove={onMove} onClick={onClick}>
+        <mesh name="pc-screen" position={[0, 0, 0.0122]} userData={{ noInk: true }}>
           <planeGeometry args={[SCREEN.w, SCREEN.h]} />
           <meshBasicMaterial ref={screen} map={texture} toneMapped={false} />
         </mesh>

@@ -1,11 +1,15 @@
 import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import { Box3, CanvasTexture, SRGBColorSpace, Vector3 } from 'three'
 import { gradientMap, inkMat, shadows, toonify, useInk } from './toon'
 import { kick } from './layout'
 
 export const MODELS = Object.fromEntries(['stationery'].map((name) => [name, `/models/${name}.glb`]))
 Object.values(MODELS).forEach((url) => useGLTF.preload(url))
+
+/** For decorations that must not catch the pointer (lines pick from up to 1 m away; hidden sprites still pick). */
+export const noHit = () => {}
 
 /** A 128x256 canvas sprite, drawn once. */
 export function useSpriteTexture(draw) {
@@ -36,12 +40,38 @@ export function Inked({ children, ...rest }) {
   )
 }
 
-/** A clickable thing on the desk: copper outline on hover, `poke(id)` on click. */
+/** A clickable thing on the desk: it bubbles up (springy swell from its base) on hover, `poke(id)` on click. */
 export function Prop({ id, hot, setHot, poke, enabled, children, groupRef, ...rest }) {
   const own = useRef()
   const ref = groupRef || own
+  const bubble = useRef()
+  const spring = useRef({ s: 1, v: 0, pivot: null })
   const ink = useMemo(() => inkMat(), [])
-  useInk(ref, ink, enabled && hot === id)
+  useInk(ref, ink)
+  const on = enabled && hot === id
+
+  useFrame((state, delta) => {
+    const sp = spring.current
+    const target = on ? BUBBLE.scale + Math.sin(state.clock.elapsedTime * 3) * BUBBLE.float : 1
+    if (!on && Math.abs(sp.s - 1) < 1e-4 && Math.abs(sp.v) < 1e-4) return
+    if (!sp.pivot) {
+      // Swell about the bottom centre of what's inside, so it grows up off the desk instead of drifting.
+      const box = new Box3().setFromObject(bubble.current)
+      const base = new Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2)
+      sp.pivot = bubble.current.worldToLocal(base)
+    }
+    const dt = Math.min(delta, 1 / 30)
+    sp.v += ((target - sp.s) * BUBBLE.stiffness - sp.v * BUBBLE.damping) * dt
+    sp.s += sp.v * dt
+    if (!on && Math.abs(sp.s - 1) < 1e-4 && Math.abs(sp.v) < 1e-4) {
+      sp.s = 1
+      sp.v = 0
+    }
+    bubble.current.scale.setScalar(sp.s)
+    bubble.current.position.copy(sp.pivot).multiplyScalar(1 - sp.s)
+    kick(80)
+  })
+
   return (
     <group
       ref={ref}
@@ -59,13 +89,17 @@ export function Prop({ id, hot, setHot, poke, enabled, children, groupRef, ...re
       onClick={(event) => {
         if (!enabled) return
         event.stopPropagation()
+        spring.current.v -= 1.2
         poke(id)
       }}
     >
-      {children}
+      <group ref={bubble}>{children}</group>
     </group>
   )
 }
+
+/** Hover swell: rest scale, gentle float while held, and an under-damped spring so it pops past and settles. */
+const BUBBLE = { scale: 1.07, float: 0.008, stiffness: 320, damping: 13 }
 
 /** Clone a cached glTF with toon materials; `prepare` may tweak the clone. */
 export function useModel(url, prepare) {

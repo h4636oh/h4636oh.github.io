@@ -16,7 +16,8 @@ import {
 } from 'three'
 import { gradientMap } from './toon'
 import { PC, PHONE, PLANT, RADIO, SILL, TOP, kick } from './layout'
-import { Inked, Prop, Toon, useSpriteTexture } from './parts.jsx'
+import { Inked, Prop, Toon, noHit, useSpriteTexture } from './parts.jsx'
+import { paintPixel } from './pixel.jsx'
 
 function canvasTexture(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -456,7 +457,7 @@ export function Cat({ pokes, ...prop }) {
               <sphereGeometry args={[1, 20, 14]} />
             </mesh>
           ))}
-          <lineSegments userData={{ noInk: true }}>
+          <lineSegments raycast={noHit} userData={{ noInk: true }}>
             <bufferGeometry>
               <bufferAttribute attach="attributes-position" args={[whiskerPts, 3]} />
             </bufferGeometry>
@@ -482,12 +483,12 @@ export function Cat({ pokes, ...prop }) {
       </group>
 
       {[0, 1, 2].map((i) => (
-        <sprite key={`h${i}`} ref={(el) => (hearts.current[i] = el)} visible={false} scale={[0.04, 0.08, 1]}>
+        <sprite key={`h${i}`} ref={(el) => (hearts.current[i] = el)} raycast={noHit} visible={false} scale={[0.04, 0.08, 1]}>
           <spriteMaterial map={heart} transparent depthWrite={false} />
         </sprite>
       ))}
       {[0, 1, 2].map((i) => (
-        <sprite key={`z${i}`} ref={(el) => (zs.current[i] = el)} userData={{ noInk: true }}>
+        <sprite key={`z${i}`} ref={(el) => (zs.current[i] = el)} raycast={noHit} userData={{ noInk: true }}>
           <spriteMaterial map={zzz} transparent depthWrite={false} opacity={0} />
         </sprite>
       ))}
@@ -678,7 +679,7 @@ export function Cassette({ pokes, ...prop }) {
         </mesh>
       ))}
       {frames.map((map, i) => (
-        <sprite key={i} ref={(el) => (notes.current[i] = el)} userData={{ noInk: true }}>
+        <sprite key={i} ref={(el) => (notes.current[i] = el)} raycast={noHit} userData={{ noInk: true }}>
           <spriteMaterial map={map} transparent depthWrite={false} opacity={0} />
         </sprite>
       ))}
@@ -687,7 +688,7 @@ export function Cassette({ pokes, ...prop }) {
 }
 
 const PH = { w: 0.072, h: 0.15, t: 0.008 }
-const SNAKE = { cols: 15, rows: 25, cell: 34, top: 170 }
+const SNAKE = { cols: 15, rows: 30, cell: 26, top: 196 }
 const BEST_KEY = 'desk-snake-best'
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 
@@ -738,114 +739,135 @@ function stepGame(g) {
   return true
 }
 
-function roundRect(ctx, x, y, w, h, r, fill) {
+/* The phone's screens, in deskOS's neo-retro style (os.css): pixel type, a dotted wallpaper, flat cards with
+   thick ink outlines and hard offset shadows. */
+const PX_FONT = '"Pixelify Sans", ui-monospace, monospace'
+const INK_C = '#141414'
+/** Even breathing room around everything on the phone's screens (canvas px). */
+const M = 44
+
+function dots(ctx, w, h, fill, step = 36) {
   ctx.fillStyle = fill
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
-  ctx.fill()
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
+  for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) ctx.fillRect(x - 2, y - 2, 4, 4)
+}
+
+/** A flat box with a thick ink outline and a hard shadow. */
+function popBox(ctx, x, y, w, h, fill, shadow = 10, line = 5) {
+  ctx.fillStyle = INK_C
+  if (shadow) ctx.fillRect(x + shadow, y + shadow, w, h)
+  ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = fill
+  ctx.fillRect(x + line, y + line, w - line * 2, h - line * 2)
+}
+
+/** Text with a hard ink shadow. */
+function popText(ctx, text, x, y, shadow = 6) {
+  const fill = ctx.fillStyle
+  ctx.fillStyle = INK_C
+  ctx.fillText(text, x + shadow, y + shadow)
+  ctx.fillStyle = fill
+  ctx.fillText(text, x, y)
 }
 
 function drawLock(ctx, w, h, best) {
-  const bg = ctx.createLinearGradient(0, 0, w, h)
-  bg.addColorStop(0, '#ffb38a')
-  bg.addColorStop(0.55, '#fa6e5a')
-  bg.addColorStop(1, '#4b2f5e')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, w, h)
+  dots(ctx, w, h, '#ff7a59')
   const now = new Date()
-  ctx.fillStyle = '#fff8ef'
   ctx.textAlign = 'center'
-  ctx.font = '500 30px Outfit, system-ui, sans-serif'
-  ctx.fillText(now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), w / 2, 190)
-  ctx.font = '600 150px Fraunces, Georgia, serif'
-  ctx.fillText(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }), w / 2, 340)
-  const card = (y, title, body) => {
-    roundRect(ctx, 36, y, w - 72, 120, 28, 'rgba(255, 248, 239, 0.88)')
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = '#fff8ea'
+  ctx.font = `700 30px ${PX_FONT}`
+  popText(ctx, now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), w / 2, M + 150, 4)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `700 140px ${PX_FONT}`
+  popText(ctx, now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }), w / 2, M + 290, 8)
+
+  const card = (y, fill, title, body, icon) => {
+    popBox(ctx, M, y, w - M * 2 - 10, 122, fill)
+    popBox(ctx, M + 22, y + 24, 74, 74, '#ffffff', 0, 4)
+    icon(M + 34, y + 36, 50)
     ctx.textAlign = 'left'
-    ctx.fillStyle = '#3b3436'
-    ctx.font = '600 28px Outfit, system-ui, sans-serif'
-    ctx.fillText(title, 64, y + 50)
-    ctx.font = '26px Outfit, system-ui, sans-serif'
-    ctx.fillStyle = '#6b6264'
-    ctx.fillText(body, 64, y + 90)
-    ctx.textAlign = 'center'
+    ctx.fillStyle = INK_C
+    ctx.font = `700 28px ${PX_FONT}`
+    ctx.fillText(title, M + 116, y + 55)
+    ctx.font = `21px ${PX_FONT}`
+    ctx.fillStyle = '#4d4840'
+    ctx.fillText(body, M + 116, y + 90)
   }
-  card(h - 420, '\u266A Now playing', 'Desk tape, side A')
-  card(h - 280, 'Note Snake', best ? `Best: ${best} notes. Tap to play` : 'Tap the phone to play')
-  roundRect(ctx, w / 2 - 90, h - 40, 180, 10, 5, 'rgba(255, 248, 239, 0.85)')
+  card(h - 300 - 150 - M, '#fff8ea', 'Now playing', 'Desk tape, side A', (x, y, s) => paintPixel(ctx, 'note', x, y, s))
+  card(h - 150 - M - 10, '#ffd23f', 'Note Snake', best ? `Best: ${best}. Tap to play` : 'Tap the phone to play', (x, y) => {
+    ctx.fillStyle = INK_C
+    ctx.fillRect(x - 2, y + 18, 54, 18)
+    ctx.fillStyle = '#3ecf8e'
+    ;[0, 1, 2].forEach((i) => ctx.fillRect(x + 1 + i * 17, y + 21, 14, 12))
+  })
 }
 
 function drawGame(ctx, w, h, g) {
-  const bg = ctx.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#2d2433')
-  bg.addColorStop(1, '#17131c')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, w, h)
+  dots(ctx, w, h, '#24204a')
   const { cols, rows, cell, top } = SNAKE
   const left = (w - cols * cell) / 2
 
+  ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
-  ctx.fillStyle = '#fff3e6'
-  ctx.font = '600 44px Fraunces, Georgia, serif'
-  ctx.fillText('Note Snake', left, 110)
-  ctx.textAlign = 'right'
-  ctx.font = '500 26px Outfit, system-ui, sans-serif'
-  ctx.fillStyle = '#ffb38a'
-  ctx.fillText(`${g.score}  \u00b7  best ${g.best}`, w - left, 108)
+  const right = left + cols * cell + 10
+  ctx.fillStyle = '#ffd23f'
+  ctx.font = `700 40px ${PX_FONT}`
+  popText(ctx, 'NOTE SNAKE', left - 10, top - 72, 5)
+  const label = `${g.score} | HI ${g.best}`
+  ctx.font = `700 22px ${PX_FONT}`
+  const lw = ctx.measureText(label).width + 28
+  popBox(ctx, right - lw, top - 108, lw, 44, '#ffffff', 5, 4)
+  ctx.fillStyle = INK_C
+  ctx.textAlign = 'center'
+  ctx.fillText(label, right - lw / 2, top - 78)
 
-  roundRect(ctx, left - 6, top - 6, cols * cell + 12, rows * cell + 12, 18, 'rgba(255, 243, 230, 0.05)')
-  ctx.fillStyle = 'rgba(255, 243, 230, 0.08)'
+  popBox(ctx, left - 10, top - 10, cols * cell + 20, rows * cell + 20, '#fff8ea', 10, 5)
+  ctx.fillStyle = 'rgba(20, 20, 20, 0.12)'
   for (let x = 0; x < cols; x++) {
-    for (let y = 0; y < rows; y++) ctx.fillRect(left + x * cell + cell / 2 - 1.5, top + y * cell + cell / 2 - 1.5, 3, 3)
+    for (let y = 0; y < rows; y++) ctx.fillRect(left + x * cell + cell / 2 - 2, top + y * cell + cell / 2 - 2, 4, 4)
   }
 
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const fx = left + g.food[0] * cell + cell / 2
-  const fy = top + g.food[1] * cell + cell / 2
-  const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, cell)
-  glow.addColorStop(0, 'rgba(242, 182, 50, 0.45)')
-  glow.addColorStop(1, 'rgba(242, 182, 50, 0)')
-  ctx.fillStyle = glow
-  ctx.fillRect(fx - cell, fy - cell, cell * 2, cell * 2)
-  ctx.font = '600 46px "Noto Music", "Segoe UI Symbol", serif'
-  ctx.fillStyle = '#f7c548'
-  ctx.fillText('\u266A', fx, fy + 3)
+  paintPixel(ctx, 'note', left + g.food[0] * cell - 2, top + g.food[1] * cell - 2, cell + 4)
 
   g.snake.forEach(([x, y], i) => {
-    const k = i / Math.max(g.snake.length - 1, 1)
-    const fill = i === 0 ? '#ffd0b5' : `hsl(${8 + k * 26}, 92%, ${66 - k * 14}%)`
-    roundRect(ctx, left + x * cell + 3, top + y * cell + 3, cell - 6, cell - 6, 9, fill)
+    const sx = left + x * cell + 1
+    const sy = top + y * cell + 1
+    ctx.fillStyle = INK_C
+    ctx.fillRect(sx, sy, cell - 2, cell - 2)
+    ctx.fillStyle = i === 0 ? '#ffd23f' : i % 2 ? '#3ecf8e' : '#5fe0a4'
+    ctx.fillRect(sx + 4, sy + 4, cell - 10, cell - 10)
   })
   const [hx, hy] = g.snake[0]
   const [dx, dy] = DIRS[g.dir]
-  ctx.fillStyle = '#2d2433'
+  ctx.fillStyle = INK_C
   for (const s of [-1, 1]) {
-    const ex = left + hx * cell + cell / 2 + dx * 6 + -dy * s * 7
-    const ey = top + hy * cell + cell / 2 + dy * 6 + dx * s * 7
-    ctx.beginPath()
-    ctx.arc(ex, ey, 3.5, 0, Math.PI * 2)
-    ctx.fill()
+    const ex = left + hx * cell + cell / 2 + dx * 5 + -dy * s * 6
+    const ey = top + hy * cell + cell / 2 + dy * 5 + dx * s * 6
+    ctx.fillRect(Math.round(ex - 3), Math.round(ey - 3), 6, 6)
   }
 
   if (g.status !== 'play') {
-    roundRect(ctx, 50, h / 2 - 120, w - 100, 210, 30, 'rgba(23, 19, 28, 0.86)')
-    ctx.fillStyle = '#fff3e6'
-    ctx.font = '600 40px Fraunces, Georgia, serif'
-    ctx.fillText(g.status === 'over' ? `${g.score} notes!` : 'Ready?', w / 2, h / 2 - 50)
-    ctx.font = '26px Outfit, system-ui, sans-serif'
-    ctx.fillStyle = '#ffb38a'
-    ctx.fillText('Swipe, or use the arrow keys', w / 2, h / 2 + 5)
-    ctx.fillText(g.status === 'over' ? 'Tap to play again' : 'Tap to start', w / 2, h / 2 + 45)
+    popBox(ctx, M + 10, h / 2 - 130, w - M * 2 - 32, 220, '#ffffff', 12, 6)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = INK_C
+    ctx.font = `700 46px ${PX_FONT}`
+    ctx.fillText(g.status === 'over' ? `${g.score} note${g.score === 1 ? '' : 's'}!` : 'Ready?', w / 2 - 6, h / 2 - 52)
+    ctx.font = `21px ${PX_FONT}`
+    ctx.fillStyle = '#4d4840'
+    ctx.fillText('Swipe, or use the arrow keys', w / 2 - 6, h / 2)
+    popBox(ctx, w / 2 - 130, h / 2 + 20, 248, 48, '#ffd23f', 5, 4)
+    ctx.fillStyle = INK_C
+    ctx.font = `700 24px ${PX_FONT}`
+    ctx.fillText(g.status === 'over' ? 'Tap to play again' : 'Tap to start', w / 2 - 6, h / 2 + 53)
   }
   ctx.textBaseline = 'alphabetic'
-  roundRect(ctx, w / 2 - 90, h - 40, 180, 10, 5, 'rgba(255, 243, 230, 0.5)')
 }
 
 /** A phone on the desk: a live lock screen that opens into a tiny game of Note Snake. */
 export function Phone({ active, control, ...prop }) {
   const live = useRef(active)
-  const swipe = useRef(null)
   const { ctx, texture, size } = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 512
@@ -872,6 +894,7 @@ export function Phone({ active, control, ...prop }) {
   })
 
   useEffect(() => {
+    document.fonts?.load(`700 30px ${PX_FONT}`).then(() => draw())
     const id = window.setInterval(() => !live.current && draw(), 20000)
     return () => window.clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -919,43 +942,18 @@ export function Phone({ active, control, ...prop }) {
     draw()
   })
 
-  function onDown(event) {
-    if (!live.current || !event.uv) return
-    event.stopPropagation()
-    swipe.current = event.uv.clone()
-  }
-
-  function onUp(event) {
-    if (!live.current || !swipe.current) return
-    event.stopPropagation()
-    const from = swipe.current
-    swipe.current = null
-    const to = event.uv || from
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    if (Math.hypot(dx, dy) < 0.05) return start()
-    if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 'right' : 'left')
-    else turn(dy > 0 ? 'up' : 'down')
-  }
-
   return (
     <Prop id="phone" {...prop} position={[PHONE.x, TOP, PHONE.z]} rotation={[0, PHONE.turn, 0]}>
       <RoundedBox args={[PH.w, PH.t, PH.h]} radius={0.0035} smoothness={4} position={[0, PH.t / 2, 0]} castShadow receiveShadow>
-        <Toon color="#25262b" />
+        <Toon color="#f4f3f0" />
       </RoundedBox>
       <mesh
         position={[0, PH.t + 0.0002, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         userData={{ noInk: true }}
-        onPointerDown={onDown}
-        onPointerUp={onUp}
       >
-        <planeGeometry args={[PH.w - 0.005, PH.h - 0.005]} />
+        <planeGeometry args={[PH.w - 0.007, PH.h - 0.009]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, PH.t + 0.0004, -PH.h / 2 + 0.008]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noInk: true }}>
-        <planeGeometry args={[0.016, 0.0045]} />
-        <meshBasicMaterial color="#111114" />
       </mesh>
     </Prop>
   )
