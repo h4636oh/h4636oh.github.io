@@ -739,7 +739,7 @@ function stepGame(g) {
   return true
 }
 
-/* The phone's screens, in deskOS's neo-retro style (os.css): pixel type, a dotted wallpaper, flat cards with
+/* The phone's screens, in Windoze's neo-retro style (os.css): pixel type, a dotted wallpaper, flat cards with
    thick ink outlines and hard offset shadows. */
 const PX_FONT = '"Pixelify Sans", ui-monospace, monospace'
 const INK_C = '#141414'

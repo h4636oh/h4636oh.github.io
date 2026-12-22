@@ -1,5 +1,5 @@
 /**
- * deskOS's pixel-art icons: 16×16 grids, one character per pixel, drawn as crisp SVG rects (and onto the
+ * Windoze's pixel-art icons: 16×16 grids, one character per pixel, drawn as crisp SVG rects (and onto the
  * idle-screen canvas by Screen.jsx). '.' is transparent.
  */
 export const INK = {

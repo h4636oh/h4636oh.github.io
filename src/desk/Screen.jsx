@@ -33,11 +33,11 @@ function layoutKeys() {
   return keys
 }
 
-/** deskOS's wallpapers and icons (Os.jsx), so the idle screen matches the live desktop. */
+/** Windoze's wallpapers and icons (Os.jsx), so the idle screen matches the live desktop. */
 const WALLS = { grape: '#7b5cff', teal: '#16a596', coral: '#ff7a59', night: '#24204a' }
 const ICONS = [
   ['My Files', 'folder'],
-  ['Web Browser', 'globe'],
+  ['Internet Exploder', 'globe'],
   ['Terminal', 'terminal'],
   ['Resume.pdf', 'doc'],
   ['Mail', 'mail'],
@@ -64,7 +64,7 @@ function wallpaper(ctx, wall, u) {
   }
 }
 
-/** Text with deskOS's hard 3px ink shadow. */
+/** Text with Windoze's hard 3px ink shadow. */
 function popText(ctx, text, x, y, u, shadow = 3) {
   const fill = ctx.fillStyle
   ctx.fillStyle = '#141414'
@@ -124,9 +124,19 @@ function drawLock(ctx, { wall }) {
   ctx.font = `${13 * u}px ${UI_FONT}`
   ctx.fillStyle = '#5d5850'
   ctx.fillText('This computer is locked.', PX.w / 2, (ry + 58) * u)
+
+  ctx.font = `700 ${18 * u}px ${UI_FONT}`
+  ctx.textBaseline = 'alphabetic'
+  const brand = 'Windoze '
+  const bw = ctx.measureText(`${brand}98`).width
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#ffffff'
+  popText(ctx, brand, PX.w / 2 - bw / 2, PX.h - 14 * u, u, 2)
+  ctx.fillStyle = '#ffd23f'
+  popText(ctx, '98', PX.w / 2 - bw / 2 + ctx.measureText(brand).width, PX.h - 14 * u, u, 2)
 }
 
-/** The desktop as a still picture: dotted wallpaper, icon column and taskbar, in deskOS proportions. */
+/** The desktop as a still picture: dotted wallpaper, icon column and taskbar, in Windoze proportions. */
 function drawScreen(ctx, { wall }) {
   const u = PX.w / 1100
   wallpaper(ctx, wall, u)

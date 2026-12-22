@@ -14,7 +14,6 @@ import {
   House,
   Layers,
   Mail,
-  PenLine,
   Server,
   Trophy,
   User,
@@ -25,7 +24,6 @@ import { Mark } from './Mark.jsx'
 import {
   about,
   achievements,
-  blogs,
   career,
   email,
   facts,
@@ -53,7 +51,6 @@ const NAV = [
   ['career', 'Career', Briefcase],
   ['projects', 'Projects', FolderGit2],
   ['achievements', 'Achievements', Trophy],
-  ['blogs', 'Blogs', PenLine],
   ['contact', 'Contact Me', Mail],
 ]
 
@@ -162,7 +159,7 @@ function reduceMotion() {
 function directionFor(from, to) {
   const delta = ORDER.indexOf(sectionOf(to)) - ORDER.indexOf(sectionOf(from))
   if (delta) return Math.sign(delta)
-  return to.page === 'blog' ? 1 : -1
+  return -1
 }
 
 export default function App() {
@@ -657,10 +654,6 @@ function Page({ shown, navigate, toggleTheme, headingRef, link }) {
       return <Projects {...props} id={shown.id} onSlide={(href) => navigate(href, { replace: true, motion: false })} />
     case 'achievements':
       return <Achievements {...props} />
-    case 'blogs':
-      return <Blogs {...props} />
-    case 'blog':
-      return <Blog {...props} id={shown.id} />
     case 'contact':
       return <Contact {...props} />
     default:
@@ -1279,59 +1272,6 @@ function Achievements({ headingRef }) {
           )
         })}
       </ol>
-    </article>
-  )
-}
-
-function Blogs({ headingRef, link }) {
-  return (
-    <article className="page">
-      <Title headingRef={headingRef}>I write about what I build.</Title>
-      <ul className="posts">
-        {blogs.map((post, index) => (
-          <li key={post.slug} className="rise" style={{ '--d': index + 1 }}>
-            <a className={`post tone-${post.tone}`} href={`/blogs/${post.slug}`} onClick={link(`/blogs/${post.slug}`)}>
-              <span className="post-num">{String(index + 1).padStart(2, '0')}</span>
-              <span className="post-text">
-                <strong>{post.title}</strong>
-                <span>{post.summary}</span>
-              </span>
-              <ArrowRight className="post-arrow" size={20} aria-hidden="true" />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </article>
-  )
-}
-
-function Blog({ headingRef, id, link }) {
-  const post = blogs.find((item) => item.slug === id)
-  return (
-    <article className="page narrow">
-      <a className="back" href="/blogs" onClick={link('/blogs')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        Back to my blogs
-      </a>
-      {post ? (
-        <>
-          <Title headingRef={headingRef}>{post.title}</Title>
-          <p className="lead-sm">{post.summary}</p>
-          <div className="post-body">
-            {post.body.map((paragraph) => (
-              <p key={paragraph} className="prose">
-                {paragraph}
-              </p>
-            ))}
-          </div>
-          <a className="text-link" href={post.source} target="_blank" rel="noreferrer">
-            Source
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-        </>
-      ) : (
-        <Title headingRef={headingRef}>I haven&rsquo;t written that one yet.</Title>
-      )}
     </article>
   )
 }

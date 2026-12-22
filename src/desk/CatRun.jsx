@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { paintPixel } from './pixel.jsx'
 
 /**
- * Cat Run: deskOS's offline browser game. A pixel cat hops cacti on an endless desk-top; space, up or a
+ * Cat Run: Windoze's offline browser game. A pixel cat hops cacti on an endless desk-top; space, up or a
  * tap jumps, and it speeds up as the score climbs. Drawn at a low fixed resolution and scaled up crisp.
  */
 const W = 600

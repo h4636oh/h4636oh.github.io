@@ -306,52 +306,7 @@ export const projectSentences = {
 
 export const achievements = ['sih', 'techx', 'hackin']
 
-export const blogs = [
-  {
-    slug: 'pruning',
-    factId: 'lth',
-    tone: 'copper',
-    title: 'Pruning a few-shot network',
-    summary: 'Lottery tickets survive transfer from Mini-ImageNet to CUB.',
-    source: 'https://github.com/h4636oh/LTH-on-FSL',
-    body: [
-      'I reproduced the lottery-ticket setup for few-shot learning: pretraining, ProtoNet, and global pruning.',
-      'The check was transfer from Mini-ImageNet to CUB after the network had been pruned.',
-      'Performance held with up to about 90% of the parameters removed.',
-      'This post stays inside that result.',
-    ],
-  },
-  {
-    slug: 'touchpad',
-    factId: 'omarchy',
-    tone: 'copper',
-    title: 'A touchpad toggle for Hyprland',
-    summary: 'A Bash utility for Omarchy, reviewed by its maintainers.',
-    source: 'https://github.com/omacom/omarchy/pull/3075',
-    body: [
-      'I opened PR #3075 on Omarchy: a Bash utility that talks to the Hyprland IPC and toggles the touchpad.',
-      'The first version was hardcoded to one laptop. The pull request generalizes that lookup.',
-      'Maintainers, including David Heinemeier Hansson, reviewed the change.',
-      'The pull request is the public record of that utility.',
-    ],
-  },
-  {
-    slug: 'booking',
-    factId: 'athena',
-    tone: 'copper',
-    title: 'One screen for three bookings',
-    summary: 'Cabs, hotels, and movies behind one Flutter interface.',
-    source: 'https://github.com/h4636oh/athena-the-assistant',
-    body: [
-      'Athena is a Flutter front end for booking cabs, hotels, and movies.',
-      'Each service stays behind its own API.',
-      'The screen I built is where those calls meet.',
-      'The public repository is the source for this post.',
-    ],
-  },
-]
-
-/** Page titles + default descriptions. Blog/project pages derive from their entries. */
+/** Page titles + default descriptions. Project pages derive from their entries. */
 export const pages = {
   home: { title: site.name, description: site.description },
   about: {
@@ -374,11 +329,6 @@ export const pages = {
     title: 'Achievements',
     description: `${site.name} — winner at Smart India Hackathon, TechXcelerate, and HackIN.`,
   },
-  blogs: {
-    title: 'Blogs',
-    description: `Writing by ${site.name} about systems, research, and the apps I build.`,
-  },
-  blog: { title: 'Blog', description: site.description },
   contact: {
     title: 'Contact Me',
     description: `Contact ${site.name} — email, GitHub, LinkedIn, and more.`,
@@ -395,26 +345,14 @@ export function sameAs() {
   return socials.map((item) => item.url).filter(Boolean)
 }
 
-/** Every public path for the sitemap (auto-grows with projects + blogs). */
+/** Every public path for the sitemap (auto-grows with projects). */
 export function sitemapPaths() {
-  const paths = ['/', '/about', '/skills', '/career', '/projects', '/achievements', '/blogs', '/contact']
+  const paths = ['/', '/about', '/skills', '/career', '/projects', '/achievements', '/contact']
   for (const id of projectOrder) paths.push(`/projects/${id}`)
-  for (const post of blogs) paths.push(`/blogs/${post.slug}`)
   return paths
 }
 
 export function seoFor(route) {
-  if (route.page === 'blog' && route.id) {
-    const post = blogs.find((item) => item.slug === route.id)
-    if (post) {
-      return {
-        title: `${post.title} · ${site.name}`,
-        description: post.summary,
-        url: absoluteUrl(`/blogs/${post.slug}`),
-        type: 'article',
-      }
-    }
-  }
   if (route.page === 'projects' && route.id) {
     const fact = facts[route.id]
     const sentence = projectSentences[route.id]
@@ -428,12 +366,7 @@ export function seoFor(route) {
     }
   }
   const page = pages[route.page] || pages.missing
-  const path =
-    route.page === 'home' || route.page === 'missing'
-      ? '/'
-      : route.page === 'blog'
-        ? '/blogs'
-        : `/${route.page}`
+  const path = route.page === 'home' || route.page === 'missing' ? '/' : `/${route.page}`
   return {
     title: route.page === 'home' ? page.title : `${page.title} · ${site.name}`,
     description: page.description,
@@ -500,9 +433,6 @@ export function crawlerHtml() {
       return `<li><a href="${absoluteUrl(`/projects/${id}`)}">${fact.title}</a> — ${projectSentences[id]}</li>`
     })
     .join('')
-  const blogList = blogs
-    .map((post) => `<li><a href="${absoluteUrl(`/blogs/${post.slug}`)}">${post.title}</a> — ${post.summary}</li>`)
-    .join('')
   const socialList = socials.map((item) => `<li><a href="${item.url}">${item.label}</a></li>`).join('')
   return `<main>
   <h1>${site.name}</h1>
@@ -512,8 +442,6 @@ export function crawlerHtml() {
   <p>${about}</p>
   <h2>Projects</h2>
   <ul>${projectList}</ul>
-  <h2>Writing</h2>
-  <ul>${blogList}</ul>
   <h2>Contact</h2>
   <ul>
     <li><a href="mailto:${site.email}">${site.email}</a></li>

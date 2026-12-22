@@ -1,4 +1,4 @@
-/* deskOS, neo-retro: 90s window anatomy (title bars, chunky buttons, a taskbar) redrawn with thick black
+/* Windoze, neo-retro: 90s window anatomy (title bars, chunky buttons, a taskbar) redrawn with thick black
    outlines, hard offset shadows, flat bold colours and pixel type. Sizes are in OS pixels; Desk.jsx scales
    the whole thing to fit the monitor's screen. */
 @font-face {
@@ -353,7 +353,7 @@
   animation: os-pop 160ms steps(4);
 }
 .os-menu::before {
-  content: "deskOS";
+  content: "Windoze 98";
   grid-row: 1 / -1;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -437,3 +437,7 @@
 .os-offline b { font-size: 16px; }
 .os-offline small { color: var(--soft); font-size: 13px; }
 .os-offline:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+
+.os-lock { position: relative; }
+.os-lock-brand { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0; text-align: center; font-size: 18px; font-weight: 700; color: var(--white); text-shadow: 2px 2px 0 var(--ink); }
+.os-lock-brand b { color: var(--yellow); }

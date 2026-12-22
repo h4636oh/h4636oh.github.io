@@ -1273,49 +1273,6 @@ h2 {
 .award h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 2.4vw, 1.9rem); }
 .award .badge { --tone: var(--copper); }
 
-/* Blogs */
-.posts { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; gap: 0.75rem; }
-.post {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1.35rem 1.5rem;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  text-decoration: none;
-  overflow: hidden;
-  isolation: isolate;
-  transition: border-color 200ms ease;
-}
-.post::before {
-  content: "";
-  position: absolute;
-  /* Past the border so the wash doesn't leave a hairline of the card. */
-  inset: -2px;
-  background: var(--tone);
-  z-index: -1;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 550ms var(--ease);
-}
-.post:hover { border-color: var(--tone); }
-.post-num, .post-text strong, .post-text span { transition: color 300ms ease; }
-.post:hover .post-num,
-.post:hover .post-text strong,
-.post:hover .post-text span { color: var(--paper); }
-.post:hover::before { transform: scaleX(1); }
-.post-num { min-width: 2.2rem; font-family: var(--serif); font-size: 1.6rem; color: var(--tone); }
-.post-text { display: grid; gap: 0.15rem; }
-.post-text strong { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.02em; }
-.post-text span { color: var(--soft); }
-.post-arrow { color: var(--soft); transition: transform 400ms var(--ease), color 200ms ease; }
-.post:hover .post-arrow { transform: translateX(6px); color: var(--paper); }
-.narrow { max-width: 720px; margin-inline: auto; }
-.post-body { margin-top: 2rem; }
-
 /* Contact */
 .mail-card {
   display: flex;

@@ -3,11 +3,11 @@ import { Pixel } from './pixel.jsx'
 import { PASSWORD } from './secret'
 import { CatRun } from './CatRun.jsx'
 import { Brand } from '../icons.jsx'
-import { about, blogs, career, email, facts, projectOrder, projectSentences, site, socials } from '../content/site'
+import { about, career, email, facts, projectOrder, projectSentences, site, socials } from '../content/site'
 import './os.css'
 
 /**
- * deskOS: the computer on the desk, as a small working desktop. It is plain DOM laid exactly over the
+ * Windoze: the computer on the desk, as a small working desktop. It is plain DOM laid exactly over the
  * monitor's screen (Desk.jsx tracks the rect), with windows you can drag, stack, minimise and maximise.
  */
 
@@ -22,7 +22,7 @@ const WALLPAPERS = [
 const APPS = {
   files: { title: 'My Files', icon: 'folder', tint: '#ffd23f', size: [700, 430] },
   terminal: { title: 'Terminal', icon: 'terminal', tint: '#3ecf8e', size: [620, 370] },
-  browser: { title: 'Web Browser', icon: 'globe', tint: '#8fb3ff', size: [740, 460] },
+  browser: { title: 'Internet Exploder', icon: 'globe', tint: '#8fb3ff', size: [740, 460] },
   resume: { title: 'Resume.pdf', icon: 'doc', tint: '#ff8a7a', size: [560, 500] },
   mail: { title: 'Mail', icon: 'mail', tint: '#ffb3c7', size: [540, 400] },
   notes: { title: 'Notepad', icon: 'notes', tint: '#ffe27a', size: [480, 370] },
@@ -47,7 +47,7 @@ function useClock() {
 const wallFor = (id) => WALLPAPERS.find(([w]) => w === id)?.[2] || WALLPAPERS[0][2]
 const savedWall = () => (WALLPAPERS.some(([id]) => id === localStorage.getItem(WALL_KEY)) ? localStorage.getItem(WALL_KEY) : 'grape')
 
-/** The lock screen: deskOS only opens with this page load's password (see secret.js). */
+/** The lock screen: Windoze only opens with this page load's password (see secret.js). */
 export function Lock({ size, active, onUnlock }) {
   const [value, setValue] = useState('')
   const [wrong, setWrong] = useState(0)
@@ -103,6 +103,9 @@ export function Lock({ size, active, onUnlock }) {
         </p>
         {hint && <p className="os-lock-hint">I scribbled it in pencil on the paper on my desk.</p>}
       </form>
+      <p className="os-lock-brand">
+        Windoze <b>98</b>
+      </p>
     </div>
   )
 }
@@ -513,14 +516,20 @@ function Terminal({ term }) {
 
 /* ---------- Browser ---------- */
 
-const HOME_URL = `${site.domain}/blogs`
+const HOME_URL = site.domain
+
+/** The browser's start page links to the site's own pages. */
+const LINKS = [
+  ['/projects', 'Projects', 'Things I have built, big and small.'],
+  ['/career', 'Career', 'Where I have worked and contributed.'],
+  ['/achievements', 'Achievements', 'Hackathons I have won.'],
+  ['/contact', 'Contact Me', 'Email, GitHub, LinkedIn and more.'],
+]
 
 function Browser({ ctx, slug: initial = null }) {
   const [stack, setStack] = useState([initial])
   const [at, setAt] = useState(0)
-  const slug = stack[at]
-  const post = blogs.find((b) => b.slug === slug)
-  const playing = slug === 'cat-run'
+  const playing = stack[at] === 'cat-run'
   const go = (next) => {
     setStack((s) => [...s.slice(0, at + 1), next])
     setAt((n) => n + 1)
@@ -535,16 +544,16 @@ function Browser({ ctx, slug: initial = null }) {
         <button type="button" aria-label="Forward" disabled={at >= stack.length - 1} onClick={() => setAt((n) => n + 1)}>
           &gt;
         </button>
-        <button type="button" aria-label="Home" onClick={() => slug !== null && go(null)}>
+        <button type="button" aria-label="Home" onClick={() => playing && go(null)}>
           Home
         </button>
         <div className="os-url">
           <Pixel name="globe" size={16} />
-          {playing ? 'desk://offline/cat-run' : post ? `${HOME_URL}/${post.slug}` : HOME_URL}
+          {playing ? 'about:offline/cat-run' : HOME_URL}
         </div>
       </div>
       <div className="os-browser-marks">
-        <button type="button" className="os-mark-game" onClick={() => slug !== 'cat-run' && go('cat-run')}>
+        <button type="button" className="os-mark-game" onClick={() => !playing && go('cat-run')}>
           <Pixel name="cat" size={14} />
           Cat Run
         </button>
@@ -558,26 +567,10 @@ function Browser({ ctx, slug: initial = null }) {
       <div className="os-page">
         {playing ? (
           <CatRun />
-        ) : post ? (
-          <article>
-            <p className="os-dim">{post.summary}</p>
-            <h2>{post.title}</h2>
-            {post.body.map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
-            <div className="os-actions">
-              <button type="button" className="os-btn" onClick={() => ctx.navigate(`/blogs/${post.slug}`)}>
-                Read on the site &gt;
-              </button>
-              <a className="os-btn ghost" href={post.source} target="_blank" rel="noreferrer">
-                Source
-              </a>
-            </div>
-          </article>
         ) : (
           <>
-            <h2>Notes from the desk</h2>
-            <p className="os-dim">Short write-ups of things I built.</p>
+            <h2>Welcome to the Information Superhighway</h2>
+            <p className="os-dim">Best viewed in Internet Exploder at 800×600.</p>
             <button type="button" className="os-offline" onClick={() => go('cat-run')}>
               <Pixel name="cat" size={32} />
               <span>
@@ -586,11 +579,11 @@ function Browser({ ctx, slug: initial = null }) {
               </span>
             </button>
             <ul className="os-posts">
-              {blogs.map((b) => (
-                <li key={b.slug}>
-                  <button type="button" onClick={() => go(b.slug)}>
-                    <b>{b.title}</b>
-                    <span>{b.summary}</span>
+              {LINKS.map(([href, title, blurb]) => (
+                <li key={href}>
+                  <button type="button" onClick={() => ctx.navigate(href)}>
+                    <b>{title} &gt;</b>
+                    <span>{blurb}</span>
                   </button>
                 </li>
               ))}
@@ -682,7 +675,7 @@ function SettingsApp({ ctx }) {
       </button>
       <h3>About this computer</h3>
       <p className="os-dim">
-        deskOS 1.0 · built by {site.name} with React and three.js · {site.domain}
+        Windoze 98 (Second Edition, probably) · built by {site.name} with React and three.js · {site.domain}
       </p>
     </div>
   )

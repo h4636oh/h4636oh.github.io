@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
-import { blogs, email, facts, home, projectOrder, site } from '../content/site'
+import { email, facts, home, projectOrder, site } from '../content/site'
 
-const PAGES = ['about', 'skills', 'career', 'projects', 'achievements', 'blogs', 'contact']
+const PAGES = ['about', 'skills', 'career', 'projects', 'achievements', 'contact']
 
 const HELP = [
   'help              this list',
   'ls                pages on this site',
   'open <page>       go to a page (try: open projects)',
   'projects          what I have built',
-  'blogs             what I have written',
   'whoami            who is at this desk',
   'resume            open my resume',
   'contact           how to reach me',
@@ -19,7 +18,6 @@ const HELP = [
 
 export const APPS = [
   ['Projects', '/projects'],
-  ['Blogs', '/blogs'],
   ['Resume', site.resumePath],
   ['Contact', '/contact'],
 ]
@@ -49,8 +47,6 @@ function run(input, { navigate, toggleTheme, back }) {
     }
     case 'projects':
       return projectOrder.map((id) => `${facts[id].title.padEnd(18)} ${facts[id].place}`)
-    case 'blogs':
-      return blogs.map((post) => `- ${post.title}`)
     case 'whoami':
       return [`${site.name}. ${home.line}`, site.description]
     case 'resume':
