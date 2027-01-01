@@ -1,6 +1,6 @@
-const PAGES = new Set(['about', 'skills', 'career', 'projects', 'achievements', 'contact'])
+const PAGES = new Set(['about', 'career', 'projects', 'achievements', 'contact'])
 
-export const ORDER = ['home', 'about', 'skills', 'career', 'projects', 'achievements', 'contact']
+export const ORDER = ['home', 'about', 'career', 'projects', 'achievements', 'contact']
 
 export function parsePath(pathname = window.location.pathname) {
   const path = pathname.replace(/\/$/, '') || '/'

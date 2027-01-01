@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { email, facts, home, projectOrder, site } from '../content/site'
 
-const PAGES = ['about', 'skills', 'career', 'projects', 'achievements', 'contact']
+const PAGES = ['about', 'career', 'projects', 'achievements', 'contact']
 
 const HELP = [
   'help              this list',

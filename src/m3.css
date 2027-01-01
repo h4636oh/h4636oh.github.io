@@ -1,0 +1,403 @@
+/* Material 3 Expressive layer: shape scale, springs, and shape morphing.
+   Loaded after index.css so it can restyle the existing components. */
+@import "./m3-shapes.css";
+
+:root {
+  /* M3 corner scale, plus the expressive extra-large steps. */
+  --corner-xs: 4px;
+  --corner-sm: 8px;
+  --corner-md: 12px;
+  --corner-lg: 16px;
+  --corner-lg-up: 20px;
+  --corner-xl: 28px;
+  --corner-xl-up: 32px;
+  --corner-xxl: 48px;
+  --corner-full: 999px;
+
+  --m3-fast: var(--spring-fast-spatial-ms) var(--spring-fast-spatial);
+  --m3-spatial: var(--spring-default-spatial-ms) var(--spring-default-spatial);
+  --m3-slow: var(--spring-slow-spatial-ms) var(--spring-slow-spatial);
+  --m3-bouncy: var(--spring-bouncy-ms) var(--spring-bouncy);
+  --m3-effects: var(--spring-default-effects-ms) var(--spring-default-effects);
+  /* Corners never use an overshooting spring: overshoot clamps radius to 0 and flashes square. */
+  --m3-corner: 320ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Tonal containers derived from the existing palette. */
+  --primary-container: color-mix(in srgb, var(--copper) 20%, var(--paper));
+  --on-primary-container: color-mix(in srgb, var(--copper) 55%, var(--ink));
+  --surface-high: color-mix(in srgb, var(--ink) 6%, var(--card));
+}
+
+/* ── Reusable shape helpers ─────────────────────────────────────────── */
+[class*="m3-shape-"] { clip-path: var(--m3-clip); }
+.m3-shape-cookie { --m3-clip: var(--shape-cookie-9); }
+.m3-shape-clover { --m3-clip: var(--shape-clover-4); }
+.m3-shape-sunny { --m3-clip: var(--shape-sunny); }
+.m3-shape-burst { --m3-clip: var(--shape-soft-burst); }
+.m3-shape-flower { --m3-clip: var(--shape-flower); }
+.m3-shape-gem { --m3-clip: var(--shape-gem); }
+.m3-shape-puffy { --m3-clip: var(--shape-puffy); }
+
+@keyframes m3-spin { to { rotate: 1turn; } }
+@keyframes m3-pop {
+  from { scale: 0.4; rotate: -40deg; opacity: 0; }
+}
+
+.m3-loader {
+  display: inline-block;
+  width: 3rem;
+  aspect-ratio: 1;
+  background: var(--copper);
+  animation: m3-shape-cycle 5.6s var(--spring-default-spatial) infinite, m3-spin 2.8s linear infinite;
+}
+
+/* ── Floating shape backdrop on inner pages ─────────────────────────── */
+/* Sits in .shell (outside the transitioning <main>) behind the content, and
+   morphs to a new set of shapes on every page change. */
+.shell { position: relative; isolation: isolate; }
+.m3-deco {
+  position: absolute;
+  inset: var(--nav) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: clip;
+  transition: opacity 500ms ease;
+}
+.m3-deco[data-page="home"] { opacity: 0; }
+.m3-deco span {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  opacity: 0.55;
+  animation: m3-pop 900ms var(--spring-bouncy) backwards, m3-spin var(--spin, 60s) linear infinite;
+  animation-delay: calc(var(--i, 0) * 120ms + 200ms), 0s;
+  clip-path: var(--clip);
+  transition: clip-path var(--m3-slow), translate var(--m3-slow), scale var(--m3-slow), background-color 600ms ease;
+}
+.m3-deco span:nth-child(1) {
+  --clip: var(--shape-cookie-12);
+  --spin: 80s;
+  right: -5rem;
+  top: -4rem;
+  width: clamp(12rem, 26vw, 22rem);
+  background: color-mix(in srgb, var(--copper) 16%, transparent);
+}
+.m3-deco span:nth-child(2) {
+  --clip: var(--shape-clover-4);
+  --spin: 50s;
+  --i: 1;
+  left: -4rem;
+  bottom: -2rem;
+  width: clamp(8rem, 15vw, 13rem);
+  background: color-mix(in srgb, #5b4bd6 12%, transparent);
+  animation-direction: normal, reverse;
+}
+.m3-deco span:nth-child(3) {
+  --clip: var(--shape-very-sunny);
+  --spin: 30s;
+  --i: 2;
+  right: 18%;
+  bottom: 8%;
+  width: clamp(3.5rem, 6vw, 5.5rem);
+  background: color-mix(in srgb, #0f7a5d 16%, transparent);
+}
+.m3-deco span:nth-child(4) {
+  --clip: var(--shape-pill);
+  --spin: 40s;
+  --i: 3;
+  left: 46%;
+  top: 0.5rem;
+  width: clamp(2.5rem, 4vw, 3.5rem);
+  background: color-mix(in srgb, #a55c00 16%, transparent);
+}
+:root[data-theme="dark"] .m3-deco span { opacity: 0.8; }
+
+/* A different set of shapes per page; switching pages morphs between them. */
+.m3-deco[data-page="about"] span:nth-child(1) { --clip: var(--shape-flower); }
+.m3-deco[data-page="about"] span:nth-child(2) { --clip: var(--shape-cookie-6); }
+.m3-deco[data-page="about"] span:nth-child(3) { --clip: var(--shape-gem); translate: -30vw -10vh; }
+.m3-deco[data-page="about"] span:nth-child(4) { --clip: var(--shape-sunny); }
+.m3-deco[data-page="projects"] span:nth-child(1) { --clip: var(--shape-puffy); scale: 0.85; }
+.m3-deco[data-page="projects"] span:nth-child(2) { --clip: var(--shape-very-sunny); }
+.m3-deco[data-page="projects"] span:nth-child(3) { --clip: var(--shape-clover-8); translate: 10vw -50vh; }
+.m3-deco[data-page="projects"] span:nth-child(4) { --clip: var(--shape-cookie-4); translate: 12vw 0; }
+.m3-deco[data-page="achievements"] span:nth-child(1) { --clip: var(--shape-burst); }
+.m3-deco[data-page="achievements"] span:nth-child(2) { --clip: var(--shape-sunny); }
+.m3-deco[data-page="achievements"] span:nth-child(3) { --clip: var(--shape-cookie-9); translate: -45vw 0; }
+.m3-deco[data-page="achievements"] span:nth-child(4) { --clip: var(--shape-pentagon); }
+.m3-deco[data-page="contact"] span:nth-child(1) { --clip: var(--shape-cookie-9); scale: 1.1; }
+.m3-deco[data-page="contact"] span:nth-child(2) { --clip: var(--shape-puffy); }
+.m3-deco[data-page="contact"] span:nth-child(3) { --clip: var(--shape-soft-burst); translate: 8vw -4vh; }
+.m3-deco[data-page="contact"] span:nth-child(4) { --clip: var(--shape-clover-4); translate: -20vw 0; }
+
+/* Shapes also swap while you hover the page heading. */
+.shell:has(.page h1:hover) .m3-deco span:nth-child(1) { --clip: var(--shape-soft-burst); }
+.shell:has(.page h1:hover) .m3-deco span:nth-child(2) { --clip: var(--shape-gem); }
+.shell:has(.page h1:hover) .m3-deco span:nth-child(3) { --clip: var(--shape-flower); }
+.shell:has(.page h1:hover) .m3-deco span:nth-child(4) { --clip: var(--shape-cookie-6); }
+
+/* Expressive heading: wavy underline, like the M3 wavy progress indicator.
+   Drawn as a masked SVG wave (native wavy decorations clip top/bottom and
+   can't have round caps). Tile starts/ends on a crest so the end dots line up. */
+.page h1 {
+  --wave-h: 0.3em;   /* tile height; stroke = 1.6/8 of this = 0.06em */
+  --wave-r: 0.03em;  /* half the stroke: end-cap radius */
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding-bottom: 0.32em;
+  text-decoration: none;
+}
+.page h1::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--wave-h);
+  padding: 0 var(--wave-r);
+  background: var(--copper);
+  pointer-events: none;
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M0 2C3 2 3 6 6 6S9 2 12 2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") content-box content-box 0 0 / auto 100% round no-repeat,
+    radial-gradient(circle at var(--wave-r) 25%, #000 var(--wave-r), transparent calc(var(--wave-r) + 0.5px)) border-box,
+    radial-gradient(circle at calc(100% - var(--wave-r)) 25%, #000 var(--wave-r), transparent calc(var(--wave-r) + 0.5px)) border-box;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M0 2C3 2 3 6 6 6S9 2 12 2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") content-box content-box 0 0 / auto 100% round no-repeat,
+    radial-gradient(circle at var(--wave-r) 25%, #000 var(--wave-r), transparent calc(var(--wave-r) + 0.5px)) border-box,
+    radial-gradient(circle at calc(100% - var(--wave-r)) 25%, #000 var(--wave-r), transparent calc(var(--wave-r) + 0.5px)) border-box;
+}
+
+/* ── Buttons: round at rest, squarer on hover/press (shape morph) ────── */
+.button,
+.button.primary {
+  transition:
+    border-radius var(--m3-corner),
+    scale var(--m3-fast),
+    background-size 500ms var(--ease),
+    background-color 200ms ease,
+    border-color 300ms ease,
+    color 200ms ease;
+}
+.button { border-radius: 25px; }
+.button:hover { border-radius: var(--corner-lg); }
+.button:active { border-radius: var(--corner-md); scale: 0.97; }
+
+/* Icon buttons: tonal container that morphs circle → cookie and spins. */
+.icon-button,
+.icon-button:hover {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+}
+.icon-button {
+  transition: color 200ms ease, scale var(--m3-fast);
+}
+.icon-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  clip-path: var(--shape-circle);
+  transition: clip-path var(--m3-corner), rotate var(--m3-slow), background-color 200ms ease;
+}
+.icon-button:hover { color: var(--paper); transform: none; scale: 1.06; }
+.icon-button:hover::before {
+  background: var(--ink);
+  clip-path: var(--shape-cookie-9);
+  rotate: 50deg;
+}
+.icon-button:active { scale: 0.9; }
+.icon-button:active::before { clip-path: var(--shape-cookie-4); }
+.desk-tools .icon-button::before { background: transparent; }
+.desk-tools .icon-button.tool[aria-checked="true"],
+.desk-tools .icon-button:hover { background: transparent; color: var(--paper); }
+.desk-tools .icon-button.tool[aria-checked="true"]::before {
+  background: var(--ink);
+  clip-path: var(--shape-cookie-4);
+}
+.desk-tools .icon-button:hover::before { background: var(--ink); }
+
+/* Nav: M3 Expressive connected button group (desktop).
+   Tonal segments 2px apart, small inner corners, full outer corners.
+   The selected segment morphs fully round; a pressed segment widens and
+   squeezes its neighbours. */
+@media (min-width: 1101px) {
+  .links {
+    gap: 2px;
+    padding: 0;
+  }
+  .pill { display: none; }
+  .links a {
+    --seg-l: var(--corner-sm);
+    --seg-r: var(--corner-sm);
+    min-height: 42px;
+    padding-inline: 0.95rem;
+    border-radius: var(--seg-l) var(--seg-r) var(--seg-r) var(--seg-l);
+    background: color-mix(in srgb, var(--ink) 7%, color-mix(in srgb, var(--paper) 78%, transparent));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition:
+      border-radius var(--m3-corner),
+      padding var(--m3-fast),
+      background-color 200ms ease,
+      color 200ms ease;
+  }
+  .links a:first-of-type { --seg-l: 21px; }
+  .links a:last-of-type { --seg-r: 21px; }
+  .links a:hover {
+    --seg-l: var(--corner-md);
+    --seg-r: var(--corner-md);
+    background: color-mix(in srgb, var(--ink) 13%, color-mix(in srgb, var(--paper) 78%, transparent));
+  }
+  .links a:first-of-type:hover { --seg-l: 21px; }
+  .links a:last-of-type:hover { --seg-r: 21px; }
+  .links a[aria-current="page"],
+  .links a[aria-current="page"]:hover {
+    --seg-l: 21px;
+    --seg-r: 21px;
+    color: var(--paper);
+    background: var(--ink);
+  }
+  /* Press: the pressed segment grows, its neighbours give up the space. */
+  .links a:active { padding-inline: 1.3rem; --seg-l: var(--corner-lg); --seg-r: var(--corner-lg); }
+  .links:has(a:active) a:not(:active) { padding-inline: 0.78rem; }
+  .links a svg { transition: scale var(--m3-bouncy); }
+  .links a:hover svg { scale: 1.15; }
+}
+@media (min-width: 1101px) and (max-width: 1380px) {
+  .links a { padding-inline: 0.7rem; }
+  .links a:active { padding-inline: 0.95rem; }
+  .links:has(a:active) a:not(:active) { padding-inline: 0.62rem; }
+}
+
+/* Logo: hoverable so Mark.jsx can spin it up and brake it to rest. */
+.nav-mark { pointer-events: auto; }
+.nav-mark svg { will-change: rotate; }
+
+/* Chips & badges */
+.tags li {
+  border-radius: var(--corner-sm);
+  transition: border-radius var(--m3-corner), border-color 200ms ease, background-color 200ms ease;
+}
+.tags li:hover { border-radius: 14px; }
+.badge { border-radius: var(--corner-full) var(--corner-sm) var(--corner-full) var(--corner-sm); }
+.company span { border-radius: var(--corner-sm); }
+
+/* ── Career timeline ────────────────────────────────────────────────── */
+.node {
+  border: 0;
+  background: none;
+  transition: scale var(--m3-bouncy);
+}
+.node::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  background: radial-gradient(circle, var(--paper) 0 26%, var(--copper) 28%);
+  clip-path: var(--shape-cookie-7);
+  transition: clip-path var(--m3-spatial), rotate var(--m3-slow);
+}
+.is-live .node::before { background: var(--copper); clip-path: var(--shape-very-sunny); animation: m3-spin 9s linear infinite; }
+.is-live .node::after {
+  inset: -11px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--copper) 35%, transparent);
+  clip-path: var(--shape-very-sunny);
+}
+.stop:hover .node { background: none; scale: 1.25; }
+.stop:hover .node::before { background: var(--copper); clip-path: var(--shape-flower); rotate: 90deg; }
+
+.entry {
+  border-radius: var(--corner-xl);
+  transition: border-radius var(--m3-corner), translate var(--m3-spatial);
+}
+.stop:hover .entry {
+  border-radius: var(--corner-sm) var(--corner-xxl) var(--corner-xl) var(--corner-xxl);
+  translate: 0 -4px;
+}
+.length { border-radius: var(--corner-sm); }
+.live-dot { border-radius: 0; clip-path: var(--shape-sunny); box-shadow: none; animation: m3-spin 6s linear infinite; }
+
+/* ── Projects ───────────────────────────────────────────────────────── */
+.mini, .mini button { border-radius: var(--corner-lg-up); }
+.mini button { transition: opacity 300ms ease, transform var(--m3-spatial), border-color 300ms ease, box-shadow 400ms ease, border-radius var(--m3-corner); }
+.mini button:hover { border-radius: var(--corner-sm) var(--corner-xl) var(--corner-sm) var(--corner-xl); }
+.mini.is-on button { border-radius: var(--corner-xl); }
+
+.detail-row h3 { padding-left: 2.9rem; }
+.detail-row h3::before {
+  top: -0.2em;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 0.78rem;
+  color: var(--paper);
+  background: var(--tone);
+  clip-path: var(--shape-cookie-7);
+}
+.detail-points > li::before {
+  top: 0.5em;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 0;
+  clip-path: var(--shape-sunny);
+  transition: rotate var(--m3-slow), clip-path var(--m3-spatial);
+}
+.detail-points > li:hover::before { rotate: 90deg; clip-path: var(--shape-clover-4); }
+.detail-text code { border-radius: var(--corner-sm); }
+
+/* ── Achievements ───────────────────────────────────────────────────── */
+.award {
+  border-radius: var(--corner-xl);
+  transition: border-radius var(--m3-corner), translate var(--m3-spatial), background-color 200ms ease, color 200ms ease;
+}
+.award:nth-child(3n + 1) { border-radius: var(--corner-xxl) var(--corner-xl) var(--corner-xl) var(--corner-xl); }
+.award:nth-child(3n + 3) { border-radius: var(--corner-xl) var(--corner-xxl) var(--corner-xl) var(--corner-xl); }
+.award:hover { border-radius: var(--corner-xxl); translate: 0 -6px; }
+.award-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 0;
+  clip-path: var(--shape-sunny);
+  transition: clip-path var(--m3-spatial), rotate var(--m3-bouncy), background-color 200ms ease, color 200ms ease;
+}
+.award:nth-child(2) .award-icon { clip-path: var(--shape-cookie-9); }
+.award:nth-child(3) .award-icon { clip-path: var(--shape-clover-4); }
+.award:hover .award-icon,
+.award:nth-child(n):hover .award-icon {
+  animation: none;
+  clip-path: var(--shape-burst);
+  rotate: 30deg;
+}
+.award:hover .award-icon svg { rotate: -30deg; transition: rotate var(--m3-bouncy); }
+
+/* ── Home & about bits ──────────────────────────────────────────────── */
+.spotify-art { border-radius: var(--corner-xxl) var(--corner-xxl) var(--corner-sm) var(--corner-sm); }
+.desk-tools { border-radius: var(--corner-xl); }
+.resume-hint { border-radius: var(--corner-md); }
+.sheet { border-radius: var(--corner-md); }
+.ink-swatch { transition: transform var(--m3-bouncy), border-radius var(--m3-corner); }
+.ink-swatch[aria-checked="true"] { border-radius: var(--corner-sm); }
+.size-dot::before { transition: transform var(--m3-bouncy); }
+.reader-loader {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 4rem;
+  margin: -2rem 0 0 -2rem;
+}
+
+@media (max-width: 860px) {
+  .m3-deco span:nth-child(1) { right: -5rem; top: -2rem; }
+  .m3-deco span:nth-child(4) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-deco span, .is-live .node::before, .live-dot { animation: none !important; }
+}

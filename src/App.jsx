@@ -1,44 +1,40 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  Braces,
   Briefcase,
   Check,
   Copy,
   Download,
   FolderGit2,
   House,
-  Layers,
   Mail,
-  Server,
   Trophy,
   User,
-  Wrench,
   X,
 } from 'lucide-react'
 import { Mark } from './Mark.jsx'
 import {
   about,
+  achievementDetails,
   achievements,
   career,
   email,
   facts,
   home as homeCopy,
   pages,
-  projectImages,
+  projectDetails,
   projectOrder,
   projectSentences,
   site,
-  skills,
   socials,
   span,
   spotifyProfile,
 } from './content/site'
-import { Brand, Tech } from './icons'
+import { Brand } from './icons'
 import { canRender3d, isSlowNet, sceneCap } from './net'
 import { ORDER, hrefFor, parsePath, sameRoute, sectionOf } from './route'
 import { applySeo } from './seo'
@@ -47,7 +43,6 @@ import DeskSketch from './DeskSketch.jsx'
 const NAV = [
   ['home', 'Home', House],
   ['about', 'About Me', User],
-  ['skills', 'Skills', Wrench],
   ['career', 'Career', Briefcase],
   ['projects', 'Projects', FolderGit2],
   ['achievements', 'Achievements', Trophy],
@@ -323,6 +318,13 @@ export default function App() {
         </nav>
       </header>
 
+      {/* Backdrop shapes live outside <main> so its page transition (transform/filter) can't clip them; they morph per page. */}
+      <div className="m3-deco" data-page={shown.page} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
       <main
         ref={mainRef}
         inert={sheet}
@@ -343,7 +345,7 @@ const CURSOR_STATES = [
   ['pointer', '.desk.is-hot'],
   ['pointer', '.resume a[target="_blank"]'],
   ['external', 'a[target="_blank"]'],
-  ['pointer', 'a, button, [role="button"], .card:not(.is-active)'],
+  ['pointer', 'a, button, [role="button"]'],
   ['text', 'p, h1, h2, h3, li, input, textarea, .textLayer span'],
 ]
 
@@ -623,22 +625,6 @@ function clickLink(event, run) {
   run()
 }
 
-function track(event) {
-  const el = event.currentTarget
-  const box = el.getBoundingClientRect()
-  const x = event.clientX - box.left
-  const y = event.clientY - box.top
-  el.style.setProperty('--mx', `${x}px`)
-  el.style.setProperty('--my', `${y}px`)
-  el.style.setProperty('--rx', (x / box.width - 0.5).toFixed(3))
-  el.style.setProperty('--ry', (y / box.height - 0.5).toFixed(3))
-}
-
-function untrack(event) {
-  event.currentTarget.style.setProperty('--rx', 0)
-  event.currentTarget.style.setProperty('--ry', 0)
-}
-
 function Page({ shown, navigate, toggleTheme, headingRef, link }) {
   const props = { headingRef, link }
   switch (shown.page) {
@@ -646,8 +632,6 @@ function Page({ shown, navigate, toggleTheme, headingRef, link }) {
       return <Home link={link} navigate={navigate} toggleTheme={toggleTheme} />
     case 'about':
       return <About {...props} />
-    case 'skills':
-      return <Skills {...props} />
     case 'career':
       return <Career {...props} />
     case 'projects':
@@ -830,8 +814,18 @@ function Home({ link, navigate, toggleTheme }) {
   )
 }
 
+// Eight semesters, the first starting in August of the start year. Past the end it reads as done.
+function semesterOf(school, now = new Date()) {
+  const from = new Date(Number(school.start), 7, 1)
+  const to = new Date(Number(school.end), 5, 1)
+  const done = Math.min(1, Math.max(0, (now - from) / (to - from)))
+  const months = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth()
+  return { done, semester: Math.min(8, Math.max(1, Math.floor(months / 6) + 1)), finished: now >= to }
+}
+
 function About({ headingRef }) {
   const school = facts.school
+  const { done, semester, finished } = semesterOf(school)
   return (
     <article className="page">
       <div className="about-grid">
@@ -840,12 +834,38 @@ function About({ headingRef }) {
           <p className="prose pull">
             <span className="mark">{about}</span>
           </p>
-          <section className="school">
-            <h3>My studies</h3>
-            <p className="school-name">{school.title}</p>
-            <p className="meta">
-              {school.place} · {school.detail} · {span(school)}
-            </p>
+          <section className="id-card rise" style={{ '--d': 1 }} aria-labelledby="studies">
+            <span className="id-clip" aria-hidden="true" />
+            <div className="id-head">
+              <h3 id="studies">Student ID</h3>
+              <span className="id-batch">Batch of {school.end}</span>
+            </div>
+            <div className="id-body">
+              <span className="id-photo" aria-hidden="true">
+                <Mark className="id-mark" />
+              </span>
+              <div className="id-lines">
+                <p className="id-school">{school.title}</p>
+                <p className="id-course">{school.place}</p>
+                <dl className="id-facts">
+                  <div>
+                    <dt>CGPA</dt>
+                    <dd>{school.detail.replace(/^CGPA\s*/, '')}</dd>
+                  </div>
+                  <div>
+                    <dt>Years</dt>
+                    <dd>{span(school)}</dd>
+                  </div>
+                  <div>
+                    <dt>Now</dt>
+                    <dd>{finished ? 'Graduated' : `Sem ${semester} / 8`}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+            <div className="id-progress" role="img" aria-label={`${Math.round(done * 100)}% through the degree`}>
+              <span style={{ '--done': done }} />
+            </div>
           </section>
         </div>
         <div className="resume-col">
@@ -937,6 +957,7 @@ function Reader({ setOpen }) {
         <div ref={sheetRef} className={`sheet is-${state}`}>
           <img src="/resume-preview.webp" alt="" />
         </div>
+        {state === 'loading' && <span className="m3-loader reader-loader" role="status" aria-label="Loading résumé" />}
         {state === 'failed' && (
           <p className="reader-note">
             The reader couldn’t load.{' '}
@@ -948,41 +969,6 @@ function Reader({ setOpen }) {
       </div>
     </div>,
     document.body,
-  )
-}
-
-const SKILL_ICONS = { languages: Braces, frameworks: Layers, infra: Server }
-
-function Skills({ headingRef }) {
-  return (
-    <article className="page">
-      <Title headingRef={headingRef}>Here&rsquo;s what I work with.</Title>
-      <div className="stacks">
-        {skills.map((group, column) => {
-          const Icon = SKILL_ICONS[group.id]
-          return (
-            <section key={group.id} className={`stack tone-${group.mark} rise`} style={{ '--d': column + 2 }}>
-              <header className="stack-head">
-                <span className="stack-icon">
-                  <Icon size={18} strokeWidth={2} aria-hidden="true" />
-                </span>
-                <h2>{group.label}</h2>
-              </header>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.name}>
-                    <span className="tech-icon">
-                      <Tech id={item.icon} size={17} />
-                    </span>
-                    <span className="tech-name">{item.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-      </div>
-    </article>
   )
 }
 
@@ -1005,274 +991,993 @@ function duration(fact) {
   return rest ? `${years} yr ${rest} mo` : `${years} yr`
 }
 
-function Career({ headingRef }) {
+// Year and month as numbers, like 2026·07, for the rack.
+function punch(label) {
+  if (label === 'Present') return null
+  const [month, year] = label.split(' ')
+  return `${year}·${String(MONTHS.indexOf(month) + 1).padStart(2, '0')}`
+}
+
+// The "03 / 04" counter with previous and next arrows, shared by every opened list.
+function Stepper({ keys, open, onPick, noun }) {
+  const at = keys.indexOf(open)
+  const pad = (n) => String(n).padStart(2, '0')
+  const go = (direction) => onPick(keys[(at + direction + keys.length) % keys.length])
   return (
-    <article className="page">
-      <Title headingRef={headingRef}>Here&rsquo;s where I&rsquo;ve worked.</Title>
-      <ol className="timeline">
-        {career.map((entry, index) => {
-          const fact = facts[entry.id]
-          const live = fact.end === 'Present'
-          return (
-            <li key={entry.id} className={live ? 'stop is-live rise' : 'stop rise'} style={{ '--d': index + 1 }}>
-              <span className="node" aria-hidden="true" />
-              <div className="entry" onPointerMove={track}>
-                <div className="entry-head">
-                  <div>
-                    <h2>{fact.title}</h2>
-                    <p className="company">
-                      {fact.place}
-                      <span>{fact.detail}</span>
-                    </p>
-                  </div>
-                  <div className="entry-when">
-                    <p className="when">{span(fact)}</p>
-                    <p className="length">
-                      {live ? <span className="live-dot" aria-hidden="true" /> : null}
-                      {live ? `Now · ${duration(fact)}` : duration(fact)}
-                    </p>
-                  </div>
-                </div>
-                {entry.label ? <p className="badge">{entry.label}</p> : null}
-                <p className="body">{entry.sentence}</p>
-                {fact.tech.length ? (
-                  <ul className="tags">
-                    {fact.tech.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </article>
+    <>
+      <p className="counter" aria-live="polite">
+        <strong>{pad(at + 1)}</strong> / {pad(keys.length)}
+      </p>
+      <button type="button" className="icon-button" aria-label={`Previous ${noun}`} onClick={() => go(-1)}>
+        <ArrowLeft size={18} />
+      </button>
+      <button type="button" className="icon-button" aria-label={`Next ${noun}`} onClick={() => go(1)}>
+        <ArrowRight size={18} />
+      </button>
+    </>
   )
 }
 
-const TONES = ['copper']
+function Career({ headingRef }) {
+  const keys = career.map((entry) => entry.id)
+  const [open, setOpen] = useState(null)
+  const openRef = useRef(open)
+  const flight = useRef(null)
+  const viewRef = useRef(null)
 
-function Projects({ headingRef, id, onSlide }) {
-  const found = projectOrder.indexOf(id)
-  const index = found >= 0 ? found : 0
-  const total = projectOrder.length
-  const loop = total > 1
-  const copies = 7
-  const origin = loop ? Math.floor(copies / 2) * total : 0
-  const [pos, setPos] = useState(origin + index)
-  const posRef = useRef(pos)
-  const goalRef = useRef(index)
-  const pending = useRef(0)
-  const animating = useRef(false)
-  const trackRef = useRef(null)
-  const [moving, setMoving] = useState(false)
-  const touch = useRef(null)
-  const moveTimer = useRef(0)
+  function rectsOf(selector) {
+    const rects = new Map()
+    for (const el of viewRef.current?.querySelectorAll(selector) ?? []) rects.set(el.dataset.key, el.getBoundingClientRect())
+    return rects
+  }
 
-  function place(next, animate) {
-    posRef.current = next
-    const track = trackRef.current
-    if (track && !animate) {
-      track.style.transition = 'none'
-      track.style.setProperty('--i', String(next))
-      void track.offsetWidth
-      track.style.transition = ''
+  function show(key) {
+    openRef.current = key
+    setOpen(key)
+  }
+
+  function openJob(key) {
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'strip', from: rectsOf('.tape-face') }
+    show(key)
+  }
+
+  function closeJob() {
+    if (!openRef.current) return
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'cards', from: rectsOf('.mini-card') }
+    show(null)
+  }
+
+  // Cards slide into the rack on open and back out on close, same order both ways.
+  useLayoutEffect(() => {
+    const trip = flight.current
+    flight.current = null
+    if (!trip) return
+    const strip = viewRef.current?.querySelector('.card-rack')
+    const targets = [...(viewRef.current?.querySelectorAll(trip.to === 'strip' ? '.mini-card' : '.tape-face') ?? [])]
+    if (trip.to === 'strip' && strip && strip.scrollWidth > strip.clientWidth) {
+      targets.forEach((el, at) =>
+        el.animate([{ transform: 'translateY(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ...FLIGHT, delay: at * 45 }),
+      )
+      return
     }
-    setPos(next)
-  }
+    fly(
+      targets,
+      (el) => trip.from.get(el.dataset.key),
+      trip.to === 'strip'
+        ? (start, el) => Math.min(start.width / el.offsetWidth, start.height / el.offsetHeight)
+        : (start, el) => start.width / el.offsetWidth,
+    )
+  }, [open])
 
-  function pump() {
-    if (!loop || animating.current || pending.current === 0) return
-    const direction = pending.current > 0 ? 1 : -1
-    pending.current -= direction
-    const logical = (goalRef.current + direction + total) % total
-    goalRef.current = logical
-    onSlide(hrefFor({ page: 'projects', id: projectOrder[logical] }))
-    let next = posRef.current + direction
-    if (next < total || next >= copies * total - total) {
-      const shifted = posRef.current - direction * total
-      place(shifted, false)
-      next = shifted + direction
-    }
-    animating.current = true
-    place(next, true)
-    window.clearTimeout(moveTimer.current)
-    setMoving(true)
-    moveTimer.current = window.setTimeout(() => setMoving(false), 420)
-  }
-
-  function step(direction) {
-    pending.current += direction
-    pump()
-  }
-
-  function goTo(target) {
-    const delta = ((target % total) + total - goalRef.current) % total
-    if (delta === 0) return
-    const direction = delta <= total / 2 ? 1 : -1
-    pending.current += direction * (direction === 1 ? delta : total - delta)
-    pump()
-  }
-
+  const keysRef = useRef(null)
   useEffect(() => {
-    if (index === goalRef.current) return
-    goalRef.current = index
-    pending.current = 0
-    animating.current = false
-    place(origin + index, false)
-  }, [index, origin])
-
-  const stepRef = useRef(step)
-  useEffect(() => {
-    stepRef.current = step
+    keysRef.current = { closeJob, show }
   })
 
   useEffect(() => {
     function onKey(event) {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
-      if (event.key === 'ArrowRight') stepRef.current(1)
-      if (event.key === 'ArrowLeft') stepRef.current(-1)
+      const ids = career.map((entry) => entry.id)
+      const at = ids.indexOf(openRef.current)
+      if (event.key === 'Escape') keysRef.current.closeJob()
+      if (at < 0) return
+      if (event.key === 'ArrowRight') keysRef.current.show(ids[(at + 1) % ids.length])
+      if (event.key === 'ArrowLeft') keysRef.current.show(ids[(at - 1 + ids.length) % ids.length])
     }
     window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => () => window.clearTimeout(moveTimer.current), [])
-
-  function onTouchStart(event) {
-    touch.current = event.touches[0].clientX
-  }
-
-  function onTouchEnd(event) {
-    if (touch.current === null) return
-    const dx = event.changedTouches[0].clientX - touch.current
-    touch.current = null
-    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1)
-  }
-
   return (
-    <article className="page">
+    <article className="page" ref={viewRef}>
       <div className="page-head">
         <div>
-          <Title headingRef={headingRef}>Here&rsquo;s what I&rsquo;ve built.</Title>
+          <Title headingRef={headingRef}>Here&rsquo;s my work mixtape.</Title>
         </div>
-        <div className="carousel-controls">
-          <p className="counter" aria-live="polite">
-            <strong>{String(index + 1).padStart(2, '0')}</strong> / {String(total).padStart(2, '0')}
-          </p>
-          <button type="button" className="icon-button" aria-label="Previous project" onClick={() => step(-1)}>
-            <ArrowLeft size={18} />
-          </button>
-          <button type="button" className="icon-button" aria-label="Next project" onClick={() => step(1)}>
-            <ArrowRight size={18} />
-          </button>
-        </div>
+        {open ? (
+          <div className="carousel-controls">
+            <Stepper keys={career.map((entry) => entry.id)} open={open} onPick={show} noun="job" />
+            <button type="button" className="icon-button" aria-label="Back to all jobs" onClick={closeJob}>
+              <X size={18} />
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      <div
-        className={moving ? 'carousel is-moving' : 'carousel'}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        aria-roledescription="carousel"
-      >
-        <ol
-          ref={trackRef}
-          className="track"
-          style={{ '--i': pos }}
-          onTransitionEnd={(event) => {
-            if (!loop || event.propertyName !== 'transform' || event.target !== event.currentTarget) return
-            if (!animating.current) return
-            animating.current = false
-            const landed = posRef.current
-            const normalized = origin + ((landed % total) + total) % total
-            if (normalized !== landed) place(normalized, false)
-            pump()
-          }}
-        >
-          {(loop ? Array.from({ length: copies }, () => projectOrder).flat() : projectOrder).map((key, slot) => {
-            const slide = loop ? slot % total : slot
-            const fact = facts[key]
-            const image = projectImages[key]
-            const active = slot === pos
-            return (
-              <li
-                key={`${key}-${slot}`}
-                className={`card tone-${TONES[slide % TONES.length]}${active ? ' is-active' : ''}`}
-                aria-roledescription="slide"
-                aria-label={`${slide + 1} of ${total}: ${fact.title}`}
-                aria-hidden={active ? undefined : 'true'}
-                onPointerMove={active ? track : undefined}
-                onPointerLeave={active ? untrack : undefined}
-                inert={active ? undefined : true}
-                onClick={active ? undefined : () => goTo(slide)}
-              >
-                <div className="frame">
-                  {image ? (
-                    <img src={image} alt={`${fact.title} screenshot`} loading="lazy" />
-                  ) : (
-                    <div className="placeholder">
-                      <h2 className="mono">{fact.title}</h2>
-                    </div>
-                  )}
-                </div>
-                <div className="card-copy">
-                  <p className="place">
-                    {fact.place} · {fact.detail}
-                  </p>
-                  {image ? <h2>{fact.title}</h2> : null}
-                  <p className="body">{projectSentences[key]}</p>
-                  {fact.tech.length ? (
-                    <ul className="tags">
-                      {fact.tech.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {fact.url ? (
-                    <a className="button ghost card-link" href={fact.url} target="_blank" rel="noreferrer">
-                      See the code
-                      <ArrowUpRight size={18} aria-hidden="true" />
-                    </a>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-
+      {open ? (
+        <JobView open={open} onPick={show} />
+      ) : (
+        <Mixtape onOpen={openJob} />
+      )}
     </article>
   )
 }
 
-function Achievements({ headingRef }) {
+// A compact cassette is 100.4 × 63.8 mm; everything below is drawn in those millimetres.
+const CASSETTE = { w: 100.4, h: 63.8, hubs: [30.7, 69.7], hubY: 31, hub: 4.6, pack: 15.5 }
+// Guide pins just under the window's bottom corners: the tape leaves each pack toward them.
+const GUIDES = [
+  [23.6, 49],
+  [76.8, 49],
+]
+
+// Where a line from point (gx, gy) touches circle (cx, cy, r), on the outer side.
+function tangent(cx, cy, r, gx, gy, side) {
+  const dx = gx - cx
+  const dy = gy - cy
+  const d = Math.hypot(dx, dy)
+  const base = Math.atan2(dy, dx)
+  const spread = Math.acos(Math.min(1, r / d))
+  const a = base + side * spread
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+}
+
+// The reels, packs and tape path. Tape is conserved: what leaves one pack winds onto the other,
+// and at a constant tape speed the thinner pack spins faster, like the real thing.
+function Reels({ length, live, playing }) {
+  const ref = useRef(null)
+  const state = useRef({ p: live ? 0.45 : 0.82, angle: [0, 0], rewinding: false })
+  const playingRef = useRef(playing || live)
+  useEffect(() => {
+    playingRef.current = playing || live
+  }, [playing, live])
+
+  useEffect(() => {
+    const svg = ref.current
+    if (!svg) return
+    const [packL, packR] = svg.querySelectorAll('.cs-pack')
+    const [spinL, spinR] = svg.querySelectorAll('.cs-spin')
+    const path = svg.querySelector('.cs-tape-path')
+    const grains = svg.querySelectorAll('.cs-grain')
+    const area = length * (CASSETTE.pack ** 2 - CASSETTE.hub ** 2)
+    const [xl, xr] = CASSETTE.hubs
+    const y = CASSETTE.hubY
+
+    function draw() {
+      const { p, angle } = state.current
+      const rl = Math.sqrt(CASSETTE.hub ** 2 + (1 - p) * area)
+      const rr = Math.sqrt(CASSETTE.hub ** 2 + p * area)
+      packL.setAttribute('r', rl.toFixed(2))
+      packR.setAttribute('r', rr.toFixed(2))
+      ;[rl, rr].forEach((r, i) => {
+        const room = r - CASSETTE.hub
+        grains[i * 2].setAttribute('r', (CASSETTE.hub + room * 0.78).toFixed(2))
+        grains[i * 2 + 1].setAttribute('r', (CASSETTE.hub + room * 0.4).toFixed(2))
+        grains[i * 2].style.opacity = grains[i * 2 + 1].style.opacity = room > 1.2 ? '' : '0'
+      })
+      spinL.setAttribute('transform', `rotate(${angle[0].toFixed(1)} ${xl} ${y})`)
+      spinR.setAttribute('transform', `rotate(${angle[1].toFixed(1)} ${xr} ${y})`)
+      const [t1x, t1y] = tangent(xl, y, rl, ...GUIDES[0], 1).map((v, i) => v + ((i ? y : xl) - v) * 0.12)
+      const [t2x, t2y] = tangent(xr, y, rr, ...GUIDES[1], -1).map((v, i) => v + ((i ? y : xr) - v) * 0.12)
+      path.setAttribute(
+        'd',
+        `M${t1x.toFixed(2)} ${t1y.toFixed(2)}L${GUIDES[0].join(' ')}M${GUIDES[1].join(' ')}L${t2x.toFixed(2)} ${t2y.toFixed(2)}`,
+      )
+      return [rl, rr]
+    }
+
+    draw()
+    if (reduceMotion()) return
+
+    let frame = 0
+    let last = performance.now()
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      const s = state.current
+      if (playingRef.current || s.rewinding) {
+        // A full side takes longer on a longer tape; rewinding runs eight times faster, backwards.
+        const rate = (s.rewinding ? -8 : 1) / (18 * length + 6)
+        s.p += rate * dt
+        if (s.p >= 1) {
+          s.p = 1
+          s.rewinding = true
+        }
+        if (s.p <= 0) {
+          s.p = 0
+          s.rewinding = false
+        }
+        const speed = rate * area * Math.PI * 2.2
+        const [rl, rr] = draw()
+        // Degrees turned = tape moved / radius. Both hubs turn the same way, anticlockwise when playing.
+        s.angle[0] -= ((speed * dt) / rl) * (180 / Math.PI)
+        s.angle[1] -= ((speed * dt) / rr) * (180 / Math.PI)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [length])
+
+  const { w, h, hubs, hubY } = CASSETTE
+  const teeth = [0, 60, 120, 180, 240, 300]
   return (
-    <article className="page">
-      <Title headingRef={headingRef}>I&rsquo;ve won three hackathons.</Title>
-      <ol className="awards">
-        {achievements.map((id, index) => {
-          const fact = facts[id]
+    <svg ref={ref} className="cassette-art" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <defs>
+        <clipPath id="cassette-window">
+          <rect x="22" y="21" width="56.4" height="20" rx="3" />
+        </clipPath>
+        <radialGradient id="cassette-pack">
+          <stop offset="0" stopColor="#3a2519" />
+          <stop offset="0.55" stopColor="#5c3c2a" />
+          <stop offset="0.97" stopColor="#6e4a35" />
+          <stop offset="1" stopColor="#2a1b13" />
+        </radialGradient>
+      </defs>
+
+      {/* The shell. */}
+      <rect className="cs-shell" x="0.4" y="0.4" width={w - 0.8} height={h - 0.8} rx="3.4" />
+      <rect className="cs-shell-rim" x="2.4" y="2.4" width={w - 4.8} height={h - 4.8} rx="2.2" />
+
+      {/* Behind the smoked window: packs, hubs, tape. */}
+      <rect className="cs-window-back" x="22" y="21" width="56.4" height="20" rx="3" />
+      <g clipPath="url(#cassette-window)">
+        {/* Drawn first, so each strand starts under its pack instead of poking out of it. */}
+        <path className="cs-tape-path" />
+        {hubs.map((x) => (
+          <g key={x}>
+            <circle className="cs-pack" cx={x} cy={hubY} r={CASSETTE.hub} fill="url(#cassette-pack)" />
+            <g className="cs-spin">
+              {/* Dashed grain rings in the wound tape, so you can see the pack turn. */}
+              <circle className="cs-grain" cx={x} cy={hubY} r={CASSETTE.hub + 1} />
+              <circle className="cs-grain is-inner" cx={x} cy={hubY} r={CASSETTE.hub + 1} />
+              <circle className="cs-hub" cx={x} cy={hubY} r={CASSETTE.hub} />
+              <circle className="cs-hub-hole" cx={x} cy={hubY} r="2.7" />
+              {teeth.map((deg) => (
+                <rect
+                  key={deg}
+                  className="cs-hub-tooth"
+                  x={x - 0.45}
+                  y={hubY - 2.75}
+                  width="0.9"
+                  height="1.1"
+                  transform={`rotate(${deg} ${x} ${hubY})`}
+                />
+              ))}
+            </g>
+          </g>
+        ))}
+      </g>
+      <rect className="cs-window-glass" x="22" y="21" width="56.4" height="20" rx="3" />
+      {/* Scale marks printed beside the window. */}
+      <g className="cs-window-marks">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <line key={i} x1={36 + i * 7.1} y1="42.6" x2={36 + i * 7.1} y2={i % 2 ? 43.4 : 44} />
+        ))}
+      </g>
+
+      {/* Bottom: the tape runs along the edge, seen through the openings. */}
+      <line className="cs-tape-edge" x1="13" y1="62.4" x2="87.4" y2="62.4" />
+      <path
+        className="cs-shell-base"
+        fillRule="evenodd"
+        d="M16.5 50.5H83.9L88.4 63.4H12Z
+           M24.6 58.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z
+           M72.6 58.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z
+           M31.4 56.6h3.6v6.8h-3.6Z M65.4 56.6h3.6v6.8h-3.6Z
+           M44.2 55.8h12v7.6h-12Z"
+      />
+
+      {/* Five screws. */}
+      {[
+        [4.4, 4.4],
+        [w - 4.4, 4.4],
+        [4.4, h - 4.4],
+        [w - 4.4, h - 4.4],
+        [w / 2, 47.4],
+      ].map(([cx, cy]) => (
+        <g key={`${cx}-${cy}`} className="cs-screw">
+          <circle cx={cx} cy={cy} r="1.35" />
+          <path d={`M${cx - 0.8} ${cy}H${cx + 0.8}M${cx} ${cy - 0.8}V${cy + 0.8}`} />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+// Every job is a cassette in the mixtape: the tape on its reels is as long as the job lasted.
+function Mixtape({ onOpen }) {
+  const months = (fact) => monthIndex(fact.end) - monthIndex(fact.start) + 1
+  const longest = Math.max(...career.map((entry) => months(facts[entry.id])))
+  const [hot, setHot] = useState(null)
+
+  return (
+    <ol className="tapes">
+      {career.map((entry, index) => {
+        const fact = facts[entry.id]
+        const live = fact.end === 'Present'
+        return (
+          <li key={entry.id} className={`tape tone-${entry.tone}${live ? ' is-live' : ''}`} style={{ '--d': index + 1 }}>
+            <button
+              type="button"
+              data-key={entry.id}
+              className="tape-face"
+              aria-label={`${fact.title} at ${fact.place}, ${span(fact)}`}
+              onClick={() => onOpen(entry.id)}
+              onPointerEnter={() => setHot(entry.id)}
+              onPointerLeave={() => setHot(null)}
+              onFocus={() => setHot(entry.id)}
+              onBlur={() => setHot(null)}
+            >
+              <Reels length={0.3 + 0.7 * (months(fact) / longest)} live={live} playing={hot === entry.id} />
+              <span className="scribble scribble-top" aria-hidden="true">
+                <span className="scribble-place">{fact.place}</span>
+                <span className="scribble-title">{fact.title}</span>
+              </span>
+              <span className="scribble scribble-bottom" aria-hidden="true">
+                <span>{live ? `${fact.start} → now` : span(fact)}</span>
+                <span className="scribble-len">{live ? '▶ ' : ''}{duration(fact)}</span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function JobView({ open, onPick }) {
+  const fact = facts[open]
+  const job = career.find((entry) => entry.id === open)
+  const stripRef = useRef(null)
+  const live = fact.end === 'Present'
+  const spec = [...job.spec, ['When', `${span(fact)} · ${duration(fact)}`], ['Built with', fact.tech.join(', ')]]
+
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const on = strip?.querySelector('.is-on')
+    if (!on || strip.scrollWidth <= strip.clientWidth) return
+    strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2
+  }, [open])
+
+  return (
+    <div className="project-view">
+      <ol ref={stripRef} className="card-rack" role="tablist" aria-label="Jobs">
+        {career.map((entry) => {
+          const on = entry.id === open
           return (
-            <li key={id} className="award rise" style={{ '--d': index + 1 }}>
-              <div className="award-top">
-                <span className="award-icon">
-                  <Trophy size={24} strokeWidth={1.75} aria-hidden="true" />
+            <li key={entry.id} data-key={entry.id} className={`mini-card tone-${entry.tone}${on ? ' is-on' : ''}`}>
+              <button type="button" role="tab" aria-selected={on} aria-controls="job-panel" onClick={() => onPick(entry.id)}>
+                <span className="mini-reels" aria-hidden="true">
+                  <span />
+                  <span />
                 </span>
-                <p className="award-date">{fact.start}</p>
-              </div>
-              <div>
-                <p className="badge">{fact.detail}</p>
-                <h2>{fact.title}</h2>
-                <p className="place">{fact.place}</p>
-              </div>
+                <span className="mini-card-text">
+                  <span className="mini-card-title">{facts[entry.id].place}</span>
+                  <span className="mini-card-year">
+                    {facts[entry.id].end === 'Present' ? `${facts[entry.id].start} → now` : span(facts[entry.id])}
+                  </span>
+                </span>
+              </button>
             </li>
           )
         })}
       </ol>
+
+      <article id="job-panel" key={open} role="tabpanel" className={`project-detail job-detail tone-${job.tone}`}>
+        <header className="detail-head">
+          <div className="detail-title">
+            <p className="job-stamp">
+              {live ? '▶ Now playing' : span(fact)} · {fact.place}
+            </p>
+            <h2>{fact.title}</h2>
+            <p className="detail-lead">{job.lead}</p>
+          </div>
+          <dl className="detail-spec">
+            {spec.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </header>
+        <DetailRows sections={job.sections} table={job.table} />
+      </article>
+    </div>
+  )
+}
+
+const FLIGHT = { duration: 720, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+
+function center(box) {
+  return [box.left + box.width / 2, box.top + box.height / 2]
+}
+
+// Each element starts at startOf(el), the rect of its counterpart, and glides home.
+// Only translate and one uniform scale, so text never stretches.
+function fly(elements, startOf, fit) {
+  elements.forEach((el, at) => {
+    const start = startOf(el)
+    if (!start) return
+    const box = el.getBoundingClientRect()
+    const [sx, sy] = center(start)
+    const [ex, ey] = center(box)
+    const scale = fit(start, el)
+    const style = getComputedStyle(el)
+    const rest = style.transform === 'none' ? 'translate(0, 0) scale(1)' : style.transform
+    el.animate(
+      [
+        { transform: `translate(${sx - ex}px, ${sy - ey}px) scale(${scale})`, opacity: 0.35 },
+        { transform: rest, opacity: style.opacity },
+      ],
+      { ...FLIGHT, delay: at * 30 },
+    )
+  })
+}
+
+function Projects({ headingRef, id, onSlide }) {
+  const valid = (key) => (projectOrder.includes(key) ? key : null)
+  const [open, setOpen] = useState(() => valid(id))
+  const openRef = useRef(open)
+  const flight = useRef(null)
+  const viewRef = useRef(null)
+
+  // Where each disk (or mini disk) sits right now, by key.
+  function rectsOf(selector) {
+    const rects = new Map()
+    for (const el of viewRef.current?.querySelectorAll(selector) ?? []) rects.set(el.dataset.key, el.getBoundingClientRect())
+    return rects
+  }
+
+  function show(key) {
+    openRef.current = key
+    setOpen(key)
+    onSlide(hrefFor({ page: 'projects', id: key }))
+  }
+
+  function openProject(key) {
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'strip', from: rectsOf('.disk') }
+    show(key)
+  }
+
+  function closeProject() {
+    if (!openRef.current) return
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'disks', from: rectsOf('.mini') }
+    show(null)
+  }
+
+  function step(direction) {
+    const at = projectOrder.indexOf(openRef.current)
+    if (at < 0) return
+    show(projectOrder[(at + direction + projectOrder.length) % projectOrder.length])
+  }
+
+  // Back and forward move the URL under us: follow it without a flight.
+  useEffect(() => {
+    const next = valid(id)
+    if (next === openRef.current) return
+    openRef.current = next
+    setOpen(next)
+  }, [id])
+
+  // Disks slide up into the strip on open and drop back into the row on close.
+  useLayoutEffect(() => {
+    const trip = flight.current
+    flight.current = null
+    if (!trip) return
+    const strip = viewRef.current?.querySelector('.project-strip')
+    const targets = [...(viewRef.current?.querySelectorAll(trip.to === 'strip' ? '.mini' : '.disk') ?? [])]
+    if (trip.to === 'strip' && strip && strip.scrollWidth > strip.clientWidth) {
+      targets.forEach((el, at) =>
+        el.animate([{ transform: 'translateY(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ...FLIGHT, delay: at * 45 }),
+      )
+      return
+    }
+    fly(
+      targets,
+      (el) => trip.from.get(el.dataset.key),
+      trip.to === 'strip'
+        ? (start, el) => Math.min(start.width / el.offsetWidth, start.height / el.offsetHeight)
+        : (start, el) => start.width / el.offsetWidth,
+    )
+  }, [open])
+
+  const keysRef = useRef(null)
+  useEffect(() => {
+    keysRef.current = { closeProject, step }
+  })
+
+  useEffect(() => {
+    function onKey(event) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      if (event.key === 'Escape') keysRef.current.closeProject()
+      if (!openRef.current) return
+      if (event.key === 'ArrowRight') keysRef.current.step(1)
+      if (event.key === 'ArrowLeft') keysRef.current.step(-1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const total = projectOrder.length
+
+  return (
+    <article className="page" ref={viewRef}>
+      <div className="page-head">
+        <div>
+          <Title headingRef={headingRef}>Here&rsquo;s what I&rsquo;ve built.</Title>
+        </div>
+        {open ? (
+          <div className="carousel-controls">
+            <Stepper keys={projectOrder} open={open} onPick={show} noun="project" />
+            <button type="button" className="icon-button" aria-label="Back to all projects" onClick={closeProject}>
+              <X size={18} />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {open ? (
+        <ProjectView open={open} onPick={show} />
+      ) : (
+        <ol className="disks">
+          {projectOrder.map((key, index) => {
+            const fact = facts[key]
+            return (
+              <li key={key} data-key={key} className={`disk tone-${projectDetails[key].tone}`} style={{ '--d': index + 1 }}>
+                <button
+                  type="button"
+                  className="disk-face"
+                  aria-label={`${fact.title}: ${projectSentences[key]}`}
+                  onClick={() => openProject(key)}
+                >
+                  <Floppy title={fact.title} place={fact.place} note={fact.detail} index={index} total={total} />
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </article>
+  )
+}
+
+// A 3.5" floppy is 90 × 94 mm; the art is drawn in those millimetres. The label is HTML on top,
+// sized off the disk's own width, so the title reads like it was written on in marker.
+function Floppy({ title, place, note, index = 0, total = 1, mini = false }) {
+  const clip = useId()
+  return (
+    <span className={mini ? 'floppy is-mini' : 'floppy'} aria-hidden="true">
+      <svg className="floppy-art" viewBox="0 0 90 94">
+        <defs>
+          <clipPath id={clip}>
+            <rect x="37" y="5" width="15" height="23" rx="1" />
+          </clipPath>
+        </defs>
+        <path className="fl-body" d="M3 0H85L90 5V91A3 3 0 0 1 87 94H3A3 3 0 0 1 0 91V3A3 3 0 0 1 3 0Z" />
+        <rect className="fl-recess" x="20" y="0" width="56" height="33" rx="1.5" />
+        <rect className="fl-window" x="37" y="5" width="15" height="23" rx="1" />
+        <g clipPath={`url(#${clip})`}>
+          <g className="fl-media">
+            <circle cx="45" cy="47" r="40" className="fl-disc" />
+            <circle cx="45" cy="47" r="34" className="fl-grain" />
+            <circle cx="45" cy="47" r="28" className="fl-grain" />
+          </g>
+        </g>
+        <g className="fl-shutter">
+          <rect x="31" y="0" width="27" height="31" rx="0.8" />
+          <rect className="fl-shutter-slot" x="35" y="4" width="4" height="23" rx="0.6" />
+          <line x1="32" y1="29" x2="57" y2="29" />
+        </g>
+        <path className="fl-arrow" d="M6 4L10 4L8 7Z" />
+        {mini ? null : (
+          <>
+            <rect className="fl-label" x="9" y="38" width="72" height="53" rx="1.5" />
+            <rect className="fl-label-band" x="9" y="38" width="72" height="7" rx="1.5" />
+            <g className="fl-rules">
+              <line x1="13" y1="60" x2="77" y2="60" />
+              <line x1="13" y1="70" x2="77" y2="70" />
+              <line x1="13" y1="80" x2="77" y2="80" />
+            </g>
+          </>
+        )}
+        <rect className="fl-hole" x="3.5" y="85" width="4.5" height="5" rx="0.6" />
+        <rect className="fl-hole" x="82" y="85" width="4.5" height="5" rx="0.6" />
+      </svg>
+      {mini ? null : (
+        <span className="floppy-label">
+          <span className="floppy-band">
+            <span>HD</span>
+            <span>1.44 MB</span>
+          </span>
+          <span className="floppy-title">{title}</span>
+          <span className="floppy-note">{place}</span>
+          <span className="floppy-note is-soft">{note}</span>
+          <span className="floppy-num">
+            disk {index + 1} of {total}
+          </span>
+        </span>
+      )}
+    </span>
+  )
+}
+
+// Project copy markup: **bold**, ==highlight==, `code`.
+function rich(text) {
+  return text.split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((part, at) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={at}>{rich(part.slice(2, -2))}</strong>
+    if (part.startsWith('==') && part.endsWith('==')) return <mark key={at}>{rich(part.slice(2, -2))}</mark>
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 1) return <code key={at}>{part.slice(1, -1)}</code>
+    return part
+  })
+}
+
+// Each paragraph becomes a point; "> " notes and "$ " code blocks hang under the point before them.
+function toPoints(body) {
+  const points = []
+  for (const block of body) {
+    const extra = block.startsWith('> ') || block.startsWith('$ ')
+    if (extra && points.length) points[points.length - 1].push(block)
+    else points.push([block])
+  }
+  return points
+}
+
+// A body block: "> " is an indented note, "$ " an indented code block, anything else a paragraph.
+function Block({ text }) {
+  if (text.startsWith('$ ')) {
+    return (
+      <pre className="detail-code">
+        <code>{text.split('\n').map((line) => line.replace(/^\$ /, '')).join('\n')}</code>
+      </pre>
+    )
+  }
+  if (text.startsWith('> ')) return <p className="detail-note">{rich(text.slice(2))}</p>
+  return <p>{rich(text)}</p>
+}
+
+function DetailRows({ sections, table }) {
+  return (
+    <>
+      {sections.map((section) => (
+        <section key={section.heading} className={section.figure ? 'detail-row' : 'detail-row is-wide'}>
+          <h3>{section.heading}</h3>
+          <div className="detail-text">
+            <ul className="detail-points">
+              {toPoints(section.body).map((point) => (
+                <li key={point[0]}>
+                  {point.map((block) => (
+                    <Block key={block} text={block} />
+                  ))}
+                </li>
+              ))}
+            </ul>
+            {table && table.after === section.heading ? (
+              <figure className="detail-table">
+                <table>
+                  <caption>{table.caption}</caption>
+                  <thead>
+                    <tr>
+                      {table.columns.map((column, at) => (
+                        <th key={at} scope="col">
+                          {column}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row) => (
+                      <tr key={row[0]}>
+                        {row.map((cell, at) =>
+                          at === 0 ? (
+                            <th key={at} scope="row">
+                              {cell}
+                            </th>
+                          ) : (
+                            <td key={at}>{cell}</td>
+                          ),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </figure>
+            ) : null}
+          </div>
+          {section.figure ? (
+            <p className="detail-figure">
+              <strong>{section.figure.value}</strong>
+              <span>{section.figure.label}</span>
+            </p>
+          ) : null}
+        </section>
+      ))}
+    </>
+  )
+}
+
+function ProjectView({ open, onPick }) {
+  const fact = facts[open]
+  const detail = projectDetails[open]
+  const links = [...(fact.url ? [{ label: 'Code', href: fact.url }] : []), ...detail.links]
+  const spec = [...detail.spec, ['Built with', fact.tech.join(', ')]]
+  const table = detail.table
+  const stripRef = useRef(null)
+
+  // On narrow screens the strip scrolls sideways: keep the open project in view.
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const on = strip?.querySelector('.is-on')
+    if (!on || strip.scrollWidth <= strip.clientWidth) return
+    strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2
+  }, [open])
+
+  return (
+    <div className="project-view">
+      <ol ref={stripRef} className="project-strip" role="tablist" aria-label="Projects">
+        {projectOrder.map((key) => {
+          const on = key === open
+          return (
+            <li key={key} data-key={key} className={`mini tone-${projectDetails[key].tone}${on ? ' is-on' : ''}`}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls="project-panel"
+                onClick={() => onPick(key)}
+              >
+                <span className="mini-frame">
+                  <Floppy mini />
+                  <span className="mini-title">{facts[key].title}</span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      <article id="project-panel" key={open} role="tabpanel" className={`project-detail tone-${detail.tone}`}>
+        <header className="detail-head">
+          <div className="detail-title">
+            <h2>{fact.title}</h2>
+            <p className="detail-lead">{projectSentences[open]}</p>
+          </div>
+          <dl className="detail-spec">
+            {spec.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            {links.length ? (
+              <div>
+                <dt>Links</dt>
+                <dd className="detail-links">
+                  {links.map((link) => (
+                    <a key={link.href} className="text-link" href={link.href} target="_blank" rel="noreferrer">
+                      {link.label}
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </a>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </header>
+
+        <DetailRows sections={detail.sections} table={table} />
+      </article>
+    </div>
+  )
+}
+
+function Achievements({ headingRef }) {
+  const [open, setOpen] = useState(null)
+  const openRef = useRef(open)
+  const flight = useRef(null)
+  const viewRef = useRef(null)
+
+  // Where each pass (or mini pass) sits right now, by key.
+  function rectsOf(selector) {
+    const rects = new Map()
+    for (const el of viewRef.current?.querySelectorAll(selector) ?? []) rects.set(el.dataset.key, el.getBoundingClientRect())
+    return rects
+  }
+
+  function show(key) {
+    openRef.current = key
+    setOpen(key)
+  }
+
+  function openWin(key) {
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'strip', from: rectsOf('.pass') }
+    show(key)
+  }
+
+  function closeWin() {
+    if (!openRef.current) return
+    viewRef.current?.closest('.stage')?.scrollTo({ top: 0 })
+    flight.current = reduceMotion() ? null : { to: 'passes', from: rectsOf('.mini-pass') }
+    show(null)
+  }
+
+  // Passes fold up into the strip on open and unfold back on close. Same order both ways, so nothing crosses.
+  useLayoutEffect(() => {
+    const trip = flight.current
+    flight.current = null
+    if (!trip) return
+    const strip = viewRef.current?.querySelector('.pass-strip')
+    const targets = [...(viewRef.current?.querySelectorAll(trip.to === 'strip' ? '.mini-pass' : '.pass') ?? [])]
+    if (trip.to === 'strip' && strip && strip.scrollWidth > strip.clientWidth) {
+      targets.forEach((el, at) =>
+        el.animate([{ transform: 'translateY(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ...FLIGHT, delay: at * 45 }),
+      )
+      return
+    }
+    // Minis fit inside the pass they leave; passes keep their width as they drop back down.
+    fly(
+      targets,
+      (el) => trip.from.get(el.dataset.key),
+      trip.to === 'strip'
+        ? (start, el) => Math.min(start.width / el.offsetWidth, start.height / el.offsetHeight)
+        : (start, el) => start.width / el.offsetWidth,
+    )
+  }, [open])
+
+  const keysRef = useRef(null)
+  useEffect(() => {
+    keysRef.current = { closeWin, show }
+  })
+
+  useEffect(() => {
+    function onKey(event) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      const at = achievements.indexOf(openRef.current)
+      if (event.key === 'Escape') keysRef.current.closeWin()
+      if (at < 0) return
+      if (event.key === 'ArrowRight') keysRef.current.show(achievements[(at + 1) % achievements.length])
+      if (event.key === 'ArrowLeft') keysRef.current.show(achievements[(at - 1 + achievements.length) % achievements.length])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <article className="page" ref={viewRef}>
+      <div className="page-head">
+        <div>
+          <Title headingRef={headingRef}>I&rsquo;ve won three hackathons.</Title>
+        </div>
+        {open ? (
+          <div className="carousel-controls">
+            <Stepper keys={achievements} open={open} onPick={show} noun="hackathon" />
+            <button type="button" className="icon-button" aria-label="Back to all hackathons" onClick={closeWin}>
+              <X size={18} />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {open ? (
+        <WinView open={open} onPick={show} />
+      ) : (
+        <ol className="passes">
+          {achievements.map((key, index) => {
+            const fact = facts[key]
+            const win = achievementDetails[key]
+            return (
+              <li key={key} data-key={key} className={`pass tone-${win.tone}`} style={{ '--d': index + 1 }}>
+                <button type="button" className="pass-face" onClick={() => openWin(key)}>
+                  <span className="pass-slot" aria-hidden="true" />
+                  <span className="pass-top">
+                    <span>{win.year}</span>
+                    <span>{fact.place}</span>
+                  </span>
+                  <span className="pass-title">{fact.title}</span>
+                  <span className="pass-built">
+                    Built <strong>{win.built}</strong>
+                  </span>
+                  <span className="pass-stub">
+                    <span className="pass-stamp" aria-hidden="true">
+                      Winner
+                    </span>
+                    <span>
+                      <small>Date</small>
+                      {fact.start}
+                    </span>
+                    <span>
+                      <small>Team</small>
+                      {win.team}
+                    </span>
+                    {win.clock ? (
+                      <span>
+                        <small>Clock</small>
+                        {win.clock}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="pass-foot">
+                    <span className="pass-code" aria-hidden="true" />
+                    <span className="pass-cta">
+                      What we built
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </article>
+  )
+}
+
+function WinView({ open, onPick }) {
+  const fact = facts[open]
+  const win = achievementDetails[open]
+  const stripRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const on = strip?.querySelector('.is-on')
+    if (!on || strip.scrollWidth <= strip.clientWidth) return
+    strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2
+  }, [open])
+
+  return (
+    <div className="project-view">
+      <ol ref={stripRef} className="pass-strip" role="tablist" aria-label="Hackathons">
+        {achievements.map((key) => {
+          const on = key === open
+          return (
+            <li key={key} data-key={key} className={`mini-pass tone-${achievementDetails[key].tone}${on ? ' is-on' : ''}`}>
+              <button type="button" role="tab" aria-selected={on} aria-controls="win-panel" onClick={() => onPick(key)}>
+                <span className="mini-pass-title">{facts[key].title}</span>
+                <span className="mini-pass-year">{achievementDetails[key].year}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      <article id="win-panel" key={open} role="tabpanel" className={`project-detail win-detail tone-${win.tone}`}>
+        <header className="detail-head">
+          <div className="detail-title">
+            <p className="win-stamp">
+              Winner · {fact.place} · {fact.start}
+            </p>
+            <h2>{fact.title}</h2>
+            <p className="detail-lead">{win.lead}</p>
+          </div>
+          <dl className="detail-spec">
+            {win.spec.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </header>
+        <DetailRows sections={win.sections} />
+      </article>
+    </div>
   )
 }
 
@@ -1292,36 +1997,58 @@ function Contact({ headingRef }) {
   return (
     <article className="page">
       <Title headingRef={headingRef}>Let&rsquo;s talk.</Title>
-      <p className="lead-sm">Got a project, a role, or just a question? Email is the quickest way to reach me, or find me on any of these.</p>
-      <div className="mail-card rise" style={{ '--d': 1 }}>
-        <a className="mail-link" href={`mailto:${email}`}>
-          {email}
-        </a>
-        <button type="button" className="icon-button" onClick={copy} aria-label={copied ? 'Copied' : 'Copy email address'}>
-          {copied ? <Check size={18} /> : <Copy size={18} />}
-        </button>
+      <p className="lead-sm">Got a project, a role, or just a question? Drop me a line, or find me on any of these.</p>
+      <div className="contact-grid">
+      <div className="postcard rise" style={{ '--d': 1 }}>
+        <div className="postcard-inner">
+          <p className="postcard-head" aria-hidden="true">
+            <span>Correspondence</span>
+            <strong>Post card</strong>
+            <span>Address</span>
+          </p>
+          <p className="postcard-note">
+            Hi! Email is the quickest way to reach me. Tell me what you&rsquo;re building, the role you have in mind, or
+            just say hello, and I&rsquo;ll write back.
+            <span className="postcard-sign">&mdash; Deepanshu</span>
+          </p>
+          <div className="postcard-address">
+            <div className="postcard-lines">
+              <span className="postcard-to">To</span>
+              <p className="postcard-line postcard-name">{site.name ?? 'Deepanshu Choudhary'}</p>
+              <p className="postcard-line">
+                <a className="mail-link" href={`mailto:${email}`}>
+                  {email}
+                </a>
+              </p>
+              <div className="postcard-actions">
+                <a className="button primary" href={`mailto:${email}`}>
+                  <Mail size={16} aria-hidden="true" />
+                  Write to me
+                </a>
+                <button type="button" className="button ghost" onClick={copy} aria-live="polite">
+                  {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                  {copied ? 'Copied' : 'Copy address'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <ul className="social-grid">
+      <ul className="stamps">
         {socials.map((item, index) => (
           <li key={item.id} className="rise" style={{ '--d': index + 2 }}>
-            <a
-              className={`social social-${item.id}`}
-              href={item.url}
-              target="_blank"
-              rel="noreferrer me"
-              onPointerMove={track}
-              onPointerLeave={untrack}
-            >
-              <Brand id={item.id} size={22} />
-              <span>
+            <a className={`stamp social-${item.id}`} href={item.url} target="_blank" rel="noreferrer me">
+              <span className="stamp-face">
+                <Brand id={item.id} size={26} />
                 <strong>{item.label}</strong>
                 <small>{item.note}</small>
               </span>
-              <ArrowUpRight className="social-arrow" size={18} aria-hidden="true" />
+              <ArrowUpRight className="stamp-arrow" size={16} aria-hidden="true" />
             </a>
           </li>
         ))}
       </ul>
+      </div>
     </article>
   )
 }
